@@ -6,6 +6,83 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character =>
 const fmt = value => Number.isFinite(value) ? Number(value.toFixed(3)).toLocaleString('en-GB', { maximumFractionDigits: 3 }) : '—';
 const groups = [{ id: 'all', label: 'All practicals' }, { id: 'biomedical', label: 'Biomedical' }, { id: 'genetics', label: 'Genetics' }, { id: 'physiology', label: 'Physiology' }];
 
+export function resolveRequestedExperience(loc = (typeof window !== 'undefined' ? window.location : null)) {
+  if (!loc) return null;
+  const hostname = (loc.hostname || '').toLowerCase();
+  const pathname = (loc.pathname || '').toLowerCase();
+  const searchParams = new URLSearchParams(loc.search || '');
+  const hash = (loc.hash || '').toLowerCase().replace(/^#\/?/, '');
+
+  const isMeselson = value => {
+    if (!value) return false;
+    const v = String(value).toLowerCase().trim().replace(/\.html$/, '');
+    return ['meselson', 'meselson-stahl', 'aaq-meselson-stahl', 'dna-replication', 'meselson_stahl', 'meselson-stahl-dna-replication'].includes(v);
+  };
+
+  // 1. Subdomain check: e.g. meselson.example.com, meselson-stahl.example.com, dna-replication.example.com, meselson.localhost
+  if (hostname) {
+    const parts = hostname.split('.');
+    if (parts.some(part => isMeselson(part)) || hostname.startsWith('meselson') || hostname.startsWith('dna-replication')) {
+      return { course: 'aaq', practicalId: 'aaq-meselson-stahl' };
+    }
+  }
+
+  // 2. Direct pathname matches: /meselson, /meselson-stahl, /dna-replication, /aaq-meselson-stahl
+  const pathSegments = pathname.split('/').filter(Boolean);
+  for (const seg of pathSegments) {
+    if (isMeselson(seg)) {
+      return { course: 'aaq', practicalId: 'aaq-meselson-stahl' };
+    }
+    const clean = seg.replace(/\.html$/, '');
+    const matched = AAQ_PRACTICALS.find(p => p.id === clean || p.id === `aaq-${clean}` || p.scene === clean);
+    if (matched) {
+      return { course: 'aaq', practicalId: matched.id };
+    }
+  }
+
+  // 3. Hash check: #meselson, #meselson-stahl, #dna-replication, #aaq-meselson-stahl
+  if (isMeselson(hash)) {
+    return { course: 'aaq', practicalId: 'aaq-meselson-stahl' };
+  }
+  if (hash) {
+    const cleanHash = hash.replace(/\.html$/, '');
+    const matched = AAQ_PRACTICALS.find(p => p.id === cleanHash || p.id === `aaq-${cleanHash}` || p.scene === cleanHash);
+    if (matched) {
+      return { course: 'aaq', practicalId: matched.id };
+    }
+  }
+
+  // 4. Query flags: ?meselson, ?meselson-stahl, ?dna-replication
+  for (const key of searchParams.keys()) {
+    if (isMeselson(key)) {
+      return { course: 'aaq', practicalId: 'aaq-meselson-stahl' };
+    }
+  }
+
+  // 5. Query parameters: practical, investigation, experiment, lab, id
+  for (const param of ['practical', 'investigation', 'experiment', 'lab', 'id']) {
+    const val = searchParams.get(param);
+    if (!val) continue;
+    if (isMeselson(val)) {
+      return { course: 'aaq', practicalId: 'aaq-meselson-stahl' };
+    }
+    const clean = val.toLowerCase().trim();
+    const matched = AAQ_PRACTICALS.find(p => p.id === clean || p.id === `aaq-${clean}` || p.scene === clean);
+    if (matched) {
+      return { course: 'aaq', practicalId: matched.id };
+    }
+  }
+
+  // 6. Explicit course=aaq
+  if (searchParams.get('course') === 'aaq') {
+    const practicalParam = searchParams.get('practical');
+    const matched = AAQ_PRACTICALS.find(p => p.id === practicalParam || p.scene === practicalParam);
+    return { course: 'aaq', practicalId: matched ? matched.id : null };
+  }
+
+  return null;
+}
+
 export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocus }) {
   let course = 'gcse', selected = AAQ_PRACTICALS[0].id, group = 'all', panel = 'method', focus = false;
   let renderer = null, rendererPromise = null, raf = 0, previousTime = 0, clock = 0;
@@ -41,7 +118,8 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   function renderIntro() {
     const practical = current();
     root.style.setProperty('--practical-color', practical.color);
-    $('#aaq-intro').innerHTML = `<div class="aaq-eyebrow"><span>${escapeHTML(practical.unit)} <span class="aaq-unit-divider">/</span> ${escapeHTML(practical.topic)}</span><a href="${source(practical)}" target="_blank" rel="noreferrer">SPECIFICATION ↗</a></div><h1>${escapeHTML(practical.title)}</h1><p>${escapeHTML(practical.objective)}</p><div class="aaq-principle"><span>THE SCIENCE</span><strong>${escapeHTML(practical.principle)}</strong></div>`;
+    const directPath = practical.id === 'aaq-meselson-stahl' ? '/meselson-stahl' : `/?course=aaq&practical=${practical.id}`;
+    $('#aaq-intro').innerHTML = `<div class="aaq-eyebrow"><span>${escapeHTML(practical.unit)} <span class="aaq-unit-divider">/</span> ${escapeHTML(practical.topic)}</span><div class="aaq-eyebrow-links"><button id="aaq-share-link" class="aaq-share-link" data-link="${directPath}" title="Copy direct link to this practical" aria-label="Copy direct link">⎘ DIRECT LINK</button><a href="${source(practical)}" target="_blank" rel="noreferrer">SPECIFICATION ↗</a></div></div><h1>${escapeHTML(practical.title)}</h1><p>${escapeHTML(practical.objective)}</p><div class="aaq-principle"><span>THE SCIENCE</span><strong>${escapeHTML(practical.principle)}</strong></div>`;
   }
   function renderMethod() {
     const practical = current(), state = session(), parameter = practical.parameter;
@@ -153,6 +231,9 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
     selected = id;
     if (group !== 'all' && current().group !== group) { group = 'all'; $('#aaq-filter').value = group; }
     panel = 'method';
+    if (course === 'aaq') {
+      document.title = `${current()?.title ? `${current().title} — ` : ''}Practical Lab — OCR AAQ Human Biology`;
+    }
     render();
     resizeScene();
     schedule();
@@ -200,7 +281,9 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
     $('#course-select').value = course;
     root.hidden = course !== 'aaq';
     document.body.classList.toggle('aaq-active', course === 'aaq');
-    document.title = `Practical Lab — ${course === 'aaq' ? 'OCR AAQ Human Biology' : 'OCR GCSE Combined Science'}`;
+    document.title = course === 'aaq'
+      ? `${current()?.title ? `${current().title} — ` : ''}Practical Lab — OCR AAQ Human Biology`
+      : 'Practical Lab — OCR GCSE Combined Science';
     if (course === 'gcse') {
       session().running = false;
       session().progress = 0;
@@ -267,6 +350,23 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
     if (target.id === 'aaq-unknown') { session().unknown = true; renderPanel(); }
     if (target.id === 'aaq-assessment') { panel = panel === 'evaluate' ? 'method' : 'evaluate'; renderPanel(); }
     if (target.id === 'aaq-focus') { focus = !focus; root.classList.toggle('aaq-focused', focus); target.classList.toggle('is-active', focus); target.textContent = focus ? 'EXIT FOCUS ⛶' : 'FOCUS MODE ⛶'; resizeScene(); }
+    if (target.id === 'aaq-share-link') {
+      const linkPath = target.dataset.link || (selected === 'aaq-meselson-stahl' ? '/meselson-stahl' : `/?course=aaq&practical=${selected}`);
+      const fullUrl = new URL(linkPath, window.location.href).href;
+      if (navigator?.clipboard?.writeText) {
+        navigator.clipboard.writeText(fullUrl).then(() => {
+          const original = target.textContent;
+          target.textContent = '✓ COPIED!';
+          target.classList.add('is-copied');
+          setTimeout(() => {
+            target.textContent = original;
+            target.classList.remove('is-copied');
+          }, 2000);
+        }).catch(() => prompt('Direct link to this practical:', fullUrl));
+      } else {
+        prompt('Direct link to this practical:', fullUrl);
+      }
+    }
   });
   // Keep keystrokes used in form controls away from the legacy canvas shortcuts.
   host.addEventListener('keydown', event => { if (event.target.matches('input,select,textarea')) event.stopPropagation(); });
@@ -277,10 +377,19 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   const api = { setCourse, syncViewport, select, getState: () => ({ course, selected, practical: current(), panel, focus, renderer: renderer ? 'Three.js' : 'loading', animation: current().scene === 'meselson' ? renderer?.root.userData.meselsonMotion ?? null : null, ...JSON.parse(JSON.stringify(session())) }), advanceTime: milliseconds => { for (let remaining = milliseconds; remaining > 0; remaining -= 16.67) advance(Math.min(16.67, remaining) / 1000); renderScene(); }, active: () => course === 'aaq' };
   window.__aaq = api;
   syncViewport();
-  const query = new URLSearchParams(location.search);
-  if (query.get('course') === 'aaq') {
-    if (AAQ_PRACTICALS.some(practical => practical.id === query.get('practical'))) selected = query.get('practical');
+  const requested = resolveRequestedExperience(window.location);
+  if (requested?.course === 'aaq') {
+    if (requested.practicalId && AAQ_PRACTICALS.some(practical => practical.id === requested.practicalId)) {
+      selected = requested.practicalId;
+    }
     setCourse('aaq');
   }
+  window.addEventListener('hashchange', () => {
+    const update = resolveRequestedExperience(window.location);
+    if (update?.course === 'aaq') {
+      if (update.practicalId && update.practicalId !== selected) select(update.practicalId);
+      if (course !== 'aaq') setCourse('aaq');
+    }
+  });
   return api;
 }

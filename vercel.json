@@ -19,7 +19,13 @@
       ]
     },
     {
-      "source": "/index.html",
+      "source": "/(index|meselson|meselson-stahl)\\.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
+    {
+      "source": "/(meselson|meselson-stahl)",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
       ]

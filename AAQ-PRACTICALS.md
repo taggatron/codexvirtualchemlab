@@ -44,4 +44,14 @@ Meselson–Stahl models whole generations 0–4 after transfer from ¹⁵N to ¹
 - `aaq.js` / `aaq.css`: qualification switch and Human Biology interface.
 - `qa_aaq.mjs`: browser and model regression checks. Requires Playwright; this workspace also provides `qa_playwright_loader.mjs` for its installed Chrome runtime.
 
-Run `npm start`, then open the local server. `?course=aaq` opens Human Biology directly. Add `&practical=aaq-meselson-stahl` to open the DNA replication practical. Run `npm run vercel-build` to package all assets in `public/`. The existing deployment workflow is unchanged.
+Run `npm start`, then open the local server. `?course=aaq` opens Human Biology directly.
+
+### Direct Hyperlinking & Subdomain Support for Meselson–Stahl DNA Replication
+- **Direct Clean Links:** `/meselson-stahl`, `/meselson`, `/dna-replication` (e.g. `https://yourdomain.com/meselson-stahl` or `http://localhost:4173/meselson-stahl`)
+- **Direct HTML Links:** `/meselson.html`, `/meselson-stahl.html`
+- **Query Parameter Links:** `?practical=aaq-meselson-stahl`, `?practical=meselson-stahl`, `?practical=meselson`, `?meselson`
+- **Hash Links:** `#meselson-stahl`, `#meselson`
+- **Subdomain Support:** Any hostname starting with `meselson.` or `meselson-stahl.` (e.g. `meselson.yourdomain.com`, `meselson.codexvirtualchemlab.vercel.app`, or `http://meselson.localhost:4173/`) automatically switches to OCR AAQ Human Biology and opens the Meselson–Stahl practical immediately.
+- **Copy Link Button:** A "⎘ DIRECT LINK" button is available in the practical eyebrow header next to the OCR specification link to copy the shareable URL in one click.
+
+Run `npm run vercel-build` to package all assets in `public/`. The existing deployment workflow is unchanged.

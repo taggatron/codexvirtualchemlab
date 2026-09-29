@@ -52,13 +52,26 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     const pathname = decodeURIComponent(url.pathname);
-    const relativePath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-    const filePath = resolve(root, relativePath);
+    let relativePath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '').replace(/\/+$/, '');
+    let filePath = resolve(root, relativePath);
     if (filePath !== root && !filePath.startsWith(`${root}${sep}`)) throw new Error('Path outside static root');
 
-    const asset = await cachedAsset(filePath);
+    let asset;
+    try {
+      asset = await cachedAsset(filePath);
+    } catch (err) {
+      const ext = extname(relativePath).toLowerCase();
+      if (!ext || relativePath.startsWith('meselson') || relativePath.startsWith('dna')) {
+        relativePath = 'index.html';
+        filePath = resolve(root, 'index.html');
+        asset = await cachedAsset(filePath);
+      } else {
+        throw err;
+      }
+    }
+
     const immutable = url.searchParams.has('v') || /(?:^|\/)(?:vendor\/|[^/]+\.(?:woff2?|webp))/.test(relativePath);
-    const cacheControl = relativePath === 'index.html'
+    const cacheControl = (relativePath === 'index.html' || relativePath.endsWith('.html'))
       ? 'no-cache'
       : immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=3600, must-revalidate';
     const headers = {
