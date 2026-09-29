@@ -3,7 +3,7 @@ import * as assessment from './assessment.js?v=20260916-1';
 import { createAssessmentUI } from './assessment-ui.js?v=20260916-1';
 import { serializeAssembly } from './assessment-assembly.js?v=20260916-1';
 let assessmentExperience = null;
-import { createCourseExperience } from './aaq.js?v=20260908-4';
+import { createCourseExperience } from './aaq.js?v=20260928-2';
 let courseExperience = null;
 const canvas = document.getElementById('lab'), visibleCtx = canvas.getContext('2d'), buffer = document.createElement('canvas'), webglCanvas = document.getElementById('webgl');
 

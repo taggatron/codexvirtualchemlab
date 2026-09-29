@@ -41,7 +41,7 @@ const runTrial = async () => {
     assert.equal(await button.isEnabled(), true, `Stage ${actions + 1} can start`);
     console.log(`${before.selected}: action ${actions + 1}`);
     await button.click();
-    await page.evaluate(() => window.advanceTime(4000));
+    await page.evaluate(milliseconds => window.advanceTime(milliseconds), before.selected === 'aaq-meselson-stahl' ? 20000 : 8000);
     const after = await state();
     assert.equal(after.running, false, `Stage ${actions + 1} finishes`);
     assert.ok(after.stage !== before.stage || after.completed, `Stage ${actions + 1} advances`);
@@ -144,6 +144,7 @@ try {
   report.checks.push('All supported parameter values are finite; unit conversions and key biological invariants pass.');
   await page.goto(`http://127.0.0.1:4173/?qa=aaq-${Date.now()}`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__lab && window.__aaq && document.querySelector('#course-select'));
+  await page.evaluate(() => { window.__manualSimulationTime = true; });
   const gcseBefore = await page.evaluate(() => ({ selected: window.__lab.state.selected, subject: window.__lab.state.subject }));
   assert.equal(await page.locator('#course-select').inputValue(), 'gcse', 'GCSE remains default course');
   const options = await page.locator('#course-select option').allTextContents();
@@ -152,8 +153,8 @@ try {
   await page.locator('#course-select').selectOption('aaq');
   await page.waitForFunction(() => window.__aaq.getState().renderer === 'Three.js');
   const ids = await page.locator('.aaq-practical[data-practical]').evaluateAll(elements => elements.map(element => element.dataset.practical));
-  assert.equal(ids.length, 12, 'AAQ catalogue contains twelve practicals');
-  assert.equal(new Set(ids).size, 12, 'All practical IDs are unique');
+  assert.equal(ids.length, AAQ_PRACTICALS.length, 'AAQ catalogue shows every configured practical');
+  assert.equal(new Set(ids).size, AAQ_PRACTICALS.length, 'All practical IDs are unique');
   await screenshot('01-course-overview');
   for (const filter of ['biomedical', 'genetics', 'physiology']) {
     await page.locator('#aaq-filter').selectOption(filter);
@@ -206,8 +207,8 @@ try {
     report.practicals.push({ id, bounds, low: low.result, high: high.result, resultRows: high.results.length });
     console.log(`Passed ${id}: both trials, results and assessment.`);
   }
-  report.checks.push('All twelve assessment questions, wrong/right feedback, mode toggles and conclusion notes work.');
-  report.checks.push('Twelve four-stage practicals complete at both parameter endpoints with finite readings and persistent repeat rows.');
+  report.checks.push(`All ${ids.length} assessment questions, wrong/right feedback, mode toggles and conclusion notes work.`);
+  report.checks.push(`${ids.length} four-stage practicals complete at both parameter endpoints with finite readings and persistent repeat rows.`);
 
   const aaqBeforeSwitch = await state();
   await page.locator('#course-select').selectOption('gcse');

@@ -1,5 +1,6 @@
-import { AAQ_PRACTICALS, AAQ_SPEC_URL } from './aaq-catalog.js?v=20260908-1';
-import { calculateAAQResult, summariseAAQResults } from './aaq-models.js?v=20260908-1';
+import { AAQ_PRACTICALS, AAQ_SPEC_URL } from './aaq-catalog.js?v=20260928-2';
+import { calculateAAQResult, summariseAAQResults } from './aaq-models.js?v=20260928-2';
+import { renderMeselsonResults } from './aaq-meselson-results.js?v=20260928-2';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 const fmt = value => Number.isFinite(value) ? Number(value.toFixed(3)).toLocaleString('en-GB', { maximumFractionDigits: 3 }) : '—';
@@ -58,6 +59,7 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   }
   function renderResults() {
     const state = session(), practical = current(), rows = state.results, latest = rows.at(-1);
+    if (practical.scene === 'meselson') return renderMeselsonResults(rows, state.dnaGeneration);
     return `<div class="aaq-panel-heading"><h2>Results notebook</h2><span>${rows.length} saved</span></div>${latest?.qualitative ? '<p class="aaq-panel-intro">Record the observed colour. These categories are semi-quantitative; they are not continuous absorbance measurements.</p>' : graphMarkup(rows)}${rows.length ? `<div class="aaq-table-scroll"><table><caption>${escapeHTML(practical.title)} · simulated readings</caption><thead><tr><th>Trial</th><th>${escapeHTML(practical.parameter.label)}<small>${escapeHTML(practical.parameter.unit)}</small></th><th>${escapeHTML(latest.label)}<small>${escapeHTML(latest.unit)}</small></th></tr></thead><tbody>${rows.map((row, index) => `<tr><td>${index + 1}</td><td>${fmt(row.parameter)}</td><td>${escapeHTML(row.display || fmt(row.value))}</td></tr>`).join('')}</tbody></table></div><button class="aaq-button aaq-export" id="aaq-export">↓ DOWNLOAD RESULTS (.CSV)</button><div class="aaq-result-explanation">${escapeHTML(latest.explanation)}</div>${practical.scene === 'colorimeter' ? `<div class="aaq-condition"><strong>Unknown sample · A = 0.486</strong><p>Measure standards below and above the unknown to interpolate its concentration.</p><button class="aaq-button" id="aaq-unknown" ${!(rows.some(row => row.parameter < 2.7) && rows.some(row => row.parameter > 2.7)) ? 'disabled' : ''}>ESTIMATE UNKNOWN</button>${state.unknown ? '<p class="aaq-feedback correct">0.486 ÷ 0.180 = <strong>2.70 g dm⁻³</strong> in this model.</p>' : ''}</div>` : ''}<details class="aaq-detail"><summary>Repeats and uncertainty</summary><p>This deterministic model gives identical readings at the same condition. Repeats practise recording; a zero simulated range does not mean real measurements have zero uncertainty.</p>${summariseAAQResults(rows).map(row => `<p>${fmt(row.parameter)} ${escapeHTML(practical.parameter.unit)}: n = ${row.count}, mean = ${fmt(row.mean)}, range = ${fmt(row.range)}.</p>`).join('')}</details>` : ''}`;
   }
   function renderEvaluate() {
@@ -101,7 +103,7 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   }
   async function ensureRenderer() {
     if (renderer) return;
-    if (!rendererPromise) rendererPromise = import('./aaq-scene.js?v=20260908-4').then(({ AAQScene }) => {
+    if (!rendererPromise) rendererPromise = import('./aaq-scene.js?v=20260928-2').then(({ AAQScene }) => {
       renderer = new AAQScene($('#aaq-canvas'));
       if (!renderer.available) { renderer.dispose(); renderer = null; throw new Error('WebGL is unavailable'); }
       $('#aaq-loading').hidden = true;
@@ -118,7 +120,10 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
     clock += dt * 1000;
     const state = session();
     if (!state.running) return;
-    state.progress = Math.min(1, state.progress + dt / (state.stage === 2 ? 2.8 : 1.65));
+    const duration = current().scene === 'meselson'
+      ? state.stage === 1 ? Math.max(3, state.parameter * 1.5) : state.stage === 2 ? 16 : 1.65
+      : state.stage === 2 ? 2.8 : 1.65;
+    state.progress = Math.min(1, state.progress + dt / duration);
     if (state.progress >= 1) {
       state.running = false;
       state.progress = 0;
@@ -157,6 +162,7 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
     if (state.running || state.completed) return;
     if (state.stage === 3) {
       state.results.push({ ...state.result, parameter: state.parameter, trial: state.results.length + 1 });
+      if (current().scene === 'meselson') state.dnaGeneration = state.parameter;
       state.stage = 4;
       state.completed = true;
       state.status = `Trial ${state.results.length} saved. Start a new trial to compare another condition, or explore your results.`;
@@ -180,7 +186,10 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   function download() {
     const state = session(), practical = current();
     const csv = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Course', 'OCR AAQ Human Biology'], ['Practical', practical.title], ['Source', source(practical)], ['Data type', 'Synthetic learning simulation; not NEA evidence or clinical data'], ['Trial', `${practical.parameter.label} (${practical.parameter.unit})`, 'Reading', 'Unit', 'Observation'], ...state.results.map(row => [row.trial, row.parameter, row.value, row.unit, row.display || row.label])];
+    const readings = practical.scene === 'meselson'
+      ? [['Trial', 'Generations in 14N', 'Heavy DNA (%)', 'Hybrid DNA (%)', 'Light DNA (%)', 'Interpretation'], ...state.results.map(row => [row.trial, row.generation, row.heavyFraction * 100, row.hybridFraction * 100, row.lightFraction * 100, row.explanation])]
+      : [['Trial', `${practical.parameter.label} (${practical.parameter.unit})`, 'Reading', 'Unit', 'Observation'], ...state.results.map(row => [row.trial, row.parameter, row.value, row.unit, row.display || row.label])];
+    const rows = [['Course', 'OCR AAQ Human Biology'], ['Practical', practical.title], ['Source', source(practical)], ...(practical.paperUrl ? [['Historical source', practical.paperUrl]] : []), ['Data type', 'Synthetic learning simulation; not NEA evidence or clinical data'], ...readings];
     const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map(row => row.map(csv).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url; link.download = `OCR-AAQ-${practical.id}-results.csv`; link.click();
@@ -250,6 +259,7 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
       renderPanel(); renderControls(); renderScene();
     }
     if (target.dataset.answer !== undefined) { session().answer = Number(target.dataset.answer); renderPanel(); }
+    if (target.dataset.dnaGeneration !== undefined) { session().dnaGeneration = Number(target.dataset.dnaGeneration); renderPanel(); }
     if (target.id === 'aaq-primary') startStep();
     if (target.id === 'aaq-repeat') repeat();
     if (target.id === 'aaq-reset') { sessions.delete(selected); panel = 'method'; render(); }
@@ -264,9 +274,13 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
     if (course === 'aaq' && event.key === 'Escape' && focus) { focus = false; root.classList.remove('aaq-focused'); $('#aaq-focus').classList.remove('is-active'); $('#aaq-focus').textContent = 'FOCUS MODE ⛶'; resizeScene(); }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (raf) cancelAnimationFrame(raf); raf = 0; } else schedule(); });
-  const api = { setCourse, syncViewport, select, getState: () => ({ course, selected, practical: current(), panel, focus, renderer: renderer ? 'Three.js' : 'loading', ...JSON.parse(JSON.stringify(session())) }), advanceTime: milliseconds => { for (let remaining = milliseconds; remaining > 0; remaining -= 16.67) advance(Math.min(16.67, remaining) / 1000); renderScene(); }, active: () => course === 'aaq' };
+  const api = { setCourse, syncViewport, select, getState: () => ({ course, selected, practical: current(), panel, focus, renderer: renderer ? 'Three.js' : 'loading', animation: current().scene === 'meselson' ? renderer?.root.userData.meselsonMotion ?? null : null, ...JSON.parse(JSON.stringify(session())) }), advanceTime: milliseconds => { for (let remaining = milliseconds; remaining > 0; remaining -= 16.67) advance(Math.min(16.67, remaining) / 1000); renderScene(); }, active: () => course === 'aaq' };
   window.__aaq = api;
   syncViewport();
-  if (new URLSearchParams(location.search).get('course') === 'aaq') setCourse('aaq');
+  const query = new URLSearchParams(location.search);
+  if (query.get('course') === 'aaq') {
+    if (AAQ_PRACTICALS.some(practical => practical.id === query.get('practical'))) selected = query.get('practical');
+    setCourse('aaq');
+  }
   return api;
 }

@@ -45,6 +45,10 @@
 .aaq-intro{padding:21px 27px 14px;flex-shrink:0;background:white}
 .aaq-eyebrow{display:flex;justify-content:space-between;gap:12px;font-size:9px;line-height:1.4;font-weight:800;color:var(--practical-color);letter-spacing:.04em}
 .aaq-eyebrow>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aaq-eyebrow-links{display:flex;align-items:center;gap:11px;flex-shrink:0}
+.aaq-share-link{background:none;border:none;padding:0;color:#648086;font-size:8px;font-weight:800;letter-spacing:.035em;cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:color .15s ease}
+.aaq-share-link:hover{color:var(--practical-color)}
+.aaq-share-link.is-copied{color:#087f75}
 .aaq-eyebrow a{color:#648086;text-decoration:none;font-size:8px;flex-shrink:0}
 .aaq-unit-divider{margin:0 7px;color:#b5c5c8}
 .aaq-intro h1{font-size:20px;letter-spacing:-.04em;margin:8px 0 5px;line-height:1.2;font-weight:750}
@@ -165,3 +169,21 @@
 .aaq-scene-label{max-width:calc(100% - 155px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aaq-observation{max-width:min(230px,calc(100% - 32px))}
 .aaq-console-actions>*{min-width:0}
+
+/* DNA comparisons stay legible within the scrolling notebook on narrow screens. */
+.aaq-dna-generations{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px}
+#aaq .aaq-dna-generations button{padding:7px 9px;border:1px solid #cbded7;border-radius:6px;background:white;color:#42685e;font-size:10px;font-weight:750}
+#aaq .aaq-dna-generations button[aria-pressed=true]{background:#176f64;border-color:#176f64;color:white}
+.aaq-dna-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.aaq-dna-heading h3{font-size:13px;margin:0}
+.aaq-dna-heading>span{font-size:7px;letter-spacing:.06em;color:#768b84}
+.aaq-dna-predictions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.aaq-dna-prediction{margin:0;min-width:0;padding:9px 4px;background:white;border:1px solid #dce5e1;border-radius:8px;text-align:center}
+.aaq-dna-prediction.is-supported{border-color:#a793cd;background:#f7f3fc}
+.aaq-dna-prediction figcaption{font-size:9px;line-height:1.4;font-weight:800;min-height:26px;overflow-wrap:anywhere}
+.aaq-dna-prediction svg{display:block;width:100%;height:auto;margin:3px 0}
+.aaq-dna-prediction p{font-size:8px;line-height:1.5;color:#69817b;min-height:38px;margin:8px 0}
+.aaq-dna-prediction small{display:block;font-size:8px;line-height:1.6;color:#506e67}
+.aaq-dna-verdict{display:block;border-radius:4px;padding:4px 1px;background:#f3ebe6;color:#947457;font-size:7px;font-weight:750}
+.aaq-dna-verdict.matches{background:#e5f2e9;color:#327a52}
+.aaq-dna-key{display:flex;flex-wrap:wrap;gap:5px 10px;font-size:8px;line-height:1.5;color:#687c81;margin:10px 0}

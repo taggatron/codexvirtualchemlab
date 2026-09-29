@@ -1,10 +1,34 @@
 // Deterministic teaching models. These are synthetic readings, never patient data.
 // Unit conversions and physical relationships are kept separate from the UI.
+// Equal DNA loading after whole generations in 14N. Density is normalised:
+// 0 = light reference, 1 = heavy reference; it is not a measured g/mL scale.
+export function meselsonStahlPredictions(generation) {
+  if (!Number.isInteger(generation) || generation < 0 || generation > 4) throw new RangeError('Choose a whole generation from 0 to 4.');
+  const band = (density, fraction, type) => ({ density, fraction, type });
+  if (generation === 0) return Object.fromEntries(['semiconservative', 'conservative', 'dispersive'].map(model => [model, [band(1, 1, 'heavy')]]));
+  const hybrid = 2 ** (1 - generation), retainedHeavy = 2 ** -generation;
+  return {
+    semiconservative: [band(.5, hybrid, 'hybrid'), ...(hybrid < 1 ? [band(0, 1 - hybrid, 'light')] : [])],
+    conservative: [band(1, retainedHeavy, 'heavy'), band(0, 1 - retainedHeavy, 'light')],
+    dispersive: [band(retainedHeavy, 1, 'mixed')],
+  };
+}
+
 export function calculateAAQResult(practical, parameter, trialIndex = 0) {
   const x = Number(parameter);
   const round = (v, dp = 2) => Number(v.toFixed(dp));
   const result = (value, label, unit, explanation, extra = {}) => ({ value, label, unit, explanation, ...extra });
   switch (practical.scene) {
+    case 'meselson': {
+      const predictions = meselsonStahlPredictions(x);
+      const heavyFraction = x === 0 ? 1 : 0, hybridFraction = x === 0 ? 0 : 2 ** (1 - x), lightFraction = 1 - heavyFraction - hybridFraction;
+      const explanation = x === 0
+        ? 'The starting DNA forms one heavy band. This control establishes the ¹⁵N position; it cannot distinguish the replication models.'
+        : x === 1
+          ? 'One intermediate-density band rules out conservative replication, which predicts separate heavy and light bands. Semi-conservative and dispersive replication both predict a single intermediate band at generation 1.'
+          : 'Separate intermediate and light bands support semi-conservative replication. Dispersive replication predicts one band that shifts towards the light position. The hybrid band stays midway; its proportion halves with each further generation.';
+      return result(hybridFraction * 100, 'Hybrid DNA', '%', explanation, { generation: x, heavyFraction, hybridFraction, lightFraction, predictions });
+    }
     case 'microscopy': {
       const total = x * 10, size = 60;
       return result(size, 'Cell diameter', 'µm', `A ${round(size * total / 1000)} mm image at ×${total} represents ${size} µm. Changing magnification changes the image, not the actual cell size.`, { magnification: total, imageSizeMm: round(size * total / 1000) });

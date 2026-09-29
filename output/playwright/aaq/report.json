@@ -47,6 +47,91 @@
       "resultRows": 2
     },
     {
+      "id": "aaq-meselson-stahl",
+      "bounds": {
+        "min": 0,
+        "max": 4,
+        "step": 1
+      },
+      "low": {
+        "value": 0,
+        "label": "Hybrid DNA",
+        "unit": "%",
+        "explanation": "The starting DNA forms one heavy band. This control establishes the ¹⁵N position; it cannot distinguish the replication models.",
+        "generation": 0,
+        "heavyFraction": 1,
+        "hybridFraction": 0,
+        "lightFraction": 0,
+        "predictions": {
+          "semiconservative": [
+            {
+              "density": 1,
+              "fraction": 1,
+              "type": "heavy"
+            }
+          ],
+          "conservative": [
+            {
+              "density": 1,
+              "fraction": 1,
+              "type": "heavy"
+            }
+          ],
+          "dispersive": [
+            {
+              "density": 1,
+              "fraction": 1,
+              "type": "heavy"
+            }
+          ]
+        }
+      },
+      "high": {
+        "value": 12.5,
+        "label": "Hybrid DNA",
+        "unit": "%",
+        "explanation": "Separate intermediate and light bands support semi-conservative replication. Dispersive replication predicts one band that shifts towards the light position. The hybrid band stays midway; its proportion halves with each further generation.",
+        "generation": 4,
+        "heavyFraction": 0,
+        "hybridFraction": 0.125,
+        "lightFraction": 0.875,
+        "predictions": {
+          "semiconservative": [
+            {
+              "density": 0.5,
+              "fraction": 0.125,
+              "type": "hybrid"
+            },
+            {
+              "density": 0,
+              "fraction": 0.875,
+              "type": "light"
+            }
+          ],
+          "conservative": [
+            {
+              "density": 1,
+              "fraction": 0.0625,
+              "type": "heavy"
+            },
+            {
+              "density": 0,
+              "fraction": 0.9375,
+              "type": "light"
+            }
+          ],
+          "dispersive": [
+            {
+              "density": 0.0625,
+              "fraction": 1,
+              "type": "mixed"
+            }
+          ]
+        }
+      },
+      "resultRows": 2
+    },
+    {
       "id": "aaq-gel",
       "bounds": {
         "min": 100,
@@ -278,8 +363,8 @@
   "checks": [
     "All supported parameter values are finite; unit conversions and key biological invariants pass.",
     "Biomedical, genetics and physiology catalogue filters match the course activities.",
-    "All twelve assessment questions, wrong/right feedback, mode toggles and conclusion notes work.",
-    "Twelve four-stage practicals complete at both parameter endpoints with finite readings and persistent repeat rows.",
+    "All 13 assessment questions, wrong/right feedback, mode toggles and conclusion notes work.",
+    "13 four-stage practicals complete at both parameter endpoints with finite readings and persistent repeat rows.",
     "Switching courses preserves GCSE selection and AAQ results.",
     "CSV export saved (OCR-AAQ-aaq-antimicrobial-results.csv).",
     "Focus mode and tablet/phone portrait/landscape layouts render without horizontal overflow.",
@@ -292,6 +377,8 @@
     "output/playwright/aaq/practical-aaq-microscopy-high.png",
     "output/playwright/aaq/practical-aaq-dna-low.png",
     "output/playwright/aaq/practical-aaq-dna-high.png",
+    "output/playwright/aaq/practical-aaq-meselson-stahl-low.png",
+    "output/playwright/aaq/practical-aaq-meselson-stahl-high.png",
     "output/playwright/aaq/practical-aaq-gel-low.png",
     "output/playwright/aaq/practical-aaq-gel-high.png",
     "output/playwright/aaq/practical-aaq-colorimetry-low.png",

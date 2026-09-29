@@ -1,0 +1,192 @@
+{
+  "checks": [
+    "Generations 0–4 conserve DNA fractions and give correct band positions and proportions for all three replication models.",
+    "Transfer timing enforces balanced loading, a closed-lid spin, a stopped rotor before unloading, uncapped pouring and a final schematic reveal."
+  ],
+  "generations": [
+    {
+      "generation": 0,
+      "heavy": 1,
+      "hybrid": 0,
+      "light": 0,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 1,
+            "fraction": 1,
+            "type": "heavy"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 1,
+            "type": "heavy"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 1,
+            "fraction": 1,
+            "type": "heavy"
+          }
+        ]
+      }
+    },
+    {
+      "generation": 1,
+      "heavy": 0,
+      "hybrid": 1,
+      "light": 0,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 0.5,
+            "fraction": 1,
+            "type": "hybrid"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 0.5,
+            "type": "heavy"
+          },
+          {
+            "density": 0,
+            "fraction": 0.5,
+            "type": "light"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 0.5,
+            "fraction": 1,
+            "type": "mixed"
+          }
+        ]
+      }
+    },
+    {
+      "generation": 2,
+      "heavy": 0,
+      "hybrid": 0.5,
+      "light": 0.5,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 0.5,
+            "fraction": 0.5,
+            "type": "hybrid"
+          },
+          {
+            "density": 0,
+            "fraction": 0.5,
+            "type": "light"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 0.25,
+            "type": "heavy"
+          },
+          {
+            "density": 0,
+            "fraction": 0.75,
+            "type": "light"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 0.25,
+            "fraction": 1,
+            "type": "mixed"
+          }
+        ]
+      }
+    },
+    {
+      "generation": 3,
+      "heavy": 0,
+      "hybrid": 0.25,
+      "light": 0.75,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 0.5,
+            "fraction": 0.25,
+            "type": "hybrid"
+          },
+          {
+            "density": 0,
+            "fraction": 0.75,
+            "type": "light"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 0.125,
+            "type": "heavy"
+          },
+          {
+            "density": 0,
+            "fraction": 0.875,
+            "type": "light"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 0.125,
+            "fraction": 1,
+            "type": "mixed"
+          }
+        ]
+      }
+    },
+    {
+      "generation": 4,
+      "heavy": 0,
+      "hybrid": 0.125,
+      "light": 0.875,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 0.5,
+            "fraction": 0.125,
+            "type": "hybrid"
+          },
+          {
+            "density": 0,
+            "fraction": 0.875,
+            "type": "light"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 0.0625,
+            "type": "heavy"
+          },
+          {
+            "density": 0,
+            "fraction": 0.9375,
+            "type": "light"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 0.0625,
+            "fraction": 1,
+            "type": "mixed"
+          }
+        ]
+      }
+    }
+  ],
+  "animationStates": [],
+  "screenshots": [],
+  "errors": [],
+  "passed": true
+}

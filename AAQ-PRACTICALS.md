@@ -12,6 +12,7 @@ Mapped against the [OCR Human Biology specification, version 7, June 2026](https
 | --- | --- |
 | Calibrated microscopy | F173 |
 | DNA sample preparation | F172 |
+| Meselson–Stahl DNA replication | F172 1.1, linked to F173 separation |
 | DNA electrophoresis | F173, linked to F172 |
 | Protein colorimetry | F173 |
 | Cell fractionation | F170 |
@@ -31,12 +32,16 @@ All readings are synthetic and deterministic. Identical conditions give identica
 
 Protein colorimetry uses a linear teaching calibration and allows estimation of a model unknown only after recorded standards bracket its concentration. Food-test colours are displayed as observations rather than plotted as continuous numeric measurements. CSV files identify their synthetic origin. Notes and results remain in memory for the open page and are not stored remotely.
 
+Meselson–Stahl models whole generations 0–4 after transfer from ¹⁵N to ¹⁴N, with equal DNA loading. Compare fixed-position heavy, hybrid and light bands against conservative and dispersive predictions. Generation 1 rules out conservative replication; generation 2 distinguishes semi-conservative from dispersive replication. These are idealised predictions, not original measurements. The coloured bands represent UV absorption in a CsCl density gradient. The sequence animates a balanced vial pair loading, a sealed spin, unloading and a pour into the enlarged results vessel. This pour is an illustrative transition: real bands are read in the original centrifuge tube, because pouring disturbs the gradient. The historical investigation supports F172 DNA replication (page 60); OCR does not name it as a required practical. [Original 1958 paper](https://authors.library.caltech.edu/records/pggy5-n0t48).
+
 ## Development
 
 - `aaq-catalog.js`: content, course mapping, conditions and questions.
 - `aaq-models.js`: calculations and repeat summaries.
 - `aaq-scene.js`: apparatus, lighting and animations.
+- `aaq-meselson-scene.js` / `aaq-meselson-results.js`: historical DNA experiment and band comparisons.
+- `qa_meselson.mjs`: DNA model invariants and focused browser regression (`--models-only` for Node-only checks).
 - `aaq.js` / `aaq.css`: qualification switch and Human Biology interface.
 - `qa_aaq.mjs`: browser and model regression checks. Requires Playwright; this workspace also provides `qa_playwright_loader.mjs` for its installed Chrome runtime.
 
-Run `npm start`, then open the local server. `?course=aaq` opens Human Biology directly. Run `npm run vercel-build` to package all assets in `public/`. The existing deployment workflow is unchanged.
+Run `npm start`, then open the local server. `?course=aaq` opens Human Biology directly. Add `&practical=aaq-meselson-stahl` to open the DNA replication practical. Run `npm run vercel-build` to package all assets in `public/`. The existing deployment workflow is unchanged.

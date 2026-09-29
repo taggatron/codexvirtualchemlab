@@ -1,0 +1,579 @@
+{
+  "checks": [
+    "Generations 0–4 conserve DNA fractions and give correct band positions and proportions for all three replication models.",
+    "Transfer timing enforces balanced loading, a closed-lid spin, a stopped rotor before unloading, uncapped pouring and a final schematic reveal.",
+    "Rendered vials load, spin under a closed lid, withdraw after stopping and pour through open mouths into the enlarged result vessel.",
+    "Two complete trials give the expected one- and two-band outcomes; saved generations can be inspected without overwriting measurements.",
+    "CSV preserves heavy, hybrid and light DNA percentages for both trials and identifies the teaching data.",
+    "Learning-check feedback, conclusion notes and results survive course switching.",
+    "Results render at tablet and narrow landscape sizes without horizontal page overflow.",
+    "Replication and sealed-centrifuge intermediate states render; generation 4 and focus mode preserve fractional readings.",
+    "New trial preserves recorded evidence; reset returns this practical to an empty prepared state."
+  ],
+  "generations": [
+    {
+      "generation": 0,
+      "heavy": 1,
+      "hybrid": 0,
+      "light": 0,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 1,
+            "fraction": 1,
+            "type": "heavy"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 1,
+            "type": "heavy"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 1,
+            "fraction": 1,
+            "type": "heavy"
+          }
+        ]
+      }
+    },
+    {
+      "generation": 1,
+      "heavy": 0,
+      "hybrid": 1,
+      "light": 0,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 0.5,
+            "fraction": 1,
+            "type": "hybrid"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 0.5,
+            "type": "heavy"
+          },
+          {
+            "density": 0,
+            "fraction": 0.5,
+            "type": "light"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 0.5,
+            "fraction": 1,
+            "type": "mixed"
+          }
+        ]
+      }
+    },
+    {
+      "generation": 2,
+      "heavy": 0,
+      "hybrid": 0.5,
+      "light": 0.5,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 0.5,
+            "fraction": 0.5,
+            "type": "hybrid"
+          },
+          {
+            "density": 0,
+            "fraction": 0.5,
+            "type": "light"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 0.25,
+            "type": "heavy"
+          },
+          {
+            "density": 0,
+            "fraction": 0.75,
+            "type": "light"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 0.25,
+            "fraction": 1,
+            "type": "mixed"
+          }
+        ]
+      }
+    },
+    {
+      "generation": 3,
+      "heavy": 0,
+      "hybrid": 0.25,
+      "light": 0.75,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 0.5,
+            "fraction": 0.25,
+            "type": "hybrid"
+          },
+          {
+            "density": 0,
+            "fraction": 0.75,
+            "type": "light"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 0.125,
+            "type": "heavy"
+          },
+          {
+            "density": 0,
+            "fraction": 0.875,
+            "type": "light"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 0.125,
+            "fraction": 1,
+            "type": "mixed"
+          }
+        ]
+      }
+    },
+    {
+      "generation": 4,
+      "heavy": 0,
+      "hybrid": 0.125,
+      "light": 0.875,
+      "predictions": {
+        "semiconservative": [
+          {
+            "density": 0.5,
+            "fraction": 0.125,
+            "type": "hybrid"
+          },
+          {
+            "density": 0,
+            "fraction": 0.875,
+            "type": "light"
+          }
+        ],
+        "conservative": [
+          {
+            "density": 1,
+            "fraction": 0.0625,
+            "type": "heavy"
+          },
+          {
+            "density": 0,
+            "fraction": 0.9375,
+            "type": "light"
+          }
+        ],
+        "dispersive": [
+          {
+            "density": 0.0625,
+            "fraction": 1,
+            "type": "mixed"
+          }
+        ]
+      }
+    }
+  ],
+  "animationStates": [
+    {
+      "label": "generation-1-transfer-complete",
+      "stage": 3,
+      "progress": 0,
+      "phase": "complete",
+      "lidOpen": 0,
+      "spinning": false,
+      "sampleCapOpen": 0,
+      "receiverCapOpen": 0,
+      "streamVisible": false,
+      "streamStart": [
+        -1.67,
+        0.73,
+        1.96
+      ],
+      "streamEnd": [
+        1.56,
+        1.75,
+        0.87
+      ],
+      "samplePosition": [
+        -1.67,
+        0.18,
+        1.96
+      ],
+      "balancePosition": [
+        -0.77,
+        0.18,
+        1.96
+      ],
+      "sampleTilt": 0,
+      "receiverFill": 1
+    },
+    {
+      "label": "before-loading",
+      "stage": 2,
+      "progress": 0,
+      "phase": "ready",
+      "lidOpen": 1,
+      "spinning": false,
+      "sampleCapOpen": 0,
+      "receiverCapOpen": 0,
+      "streamVisible": false,
+      "streamStart": [
+        -1.67,
+        0.73,
+        1.96
+      ],
+      "streamEnd": [
+        1.56,
+        0.3,
+        0.87
+      ],
+      "samplePosition": [
+        -1.67,
+        0.18,
+        1.96
+      ],
+      "balancePosition": [
+        -0.77,
+        0.18,
+        1.96
+      ],
+      "sampleTilt": 0,
+      "receiverFill": 0
+    },
+    {
+      "label": "loading-1s",
+      "stage": 2,
+      "progress": 0.06249999999999999,
+      "phase": "loading-sample",
+      "lidOpen": 1,
+      "spinning": false,
+      "sampleCapOpen": 0,
+      "receiverCapOpen": 0,
+      "streamVisible": false,
+      "streamStart": [
+        -1.4571592705034022,
+        3.0700000000000003,
+        1.5917137939047639
+      ],
+      "streamEnd": [
+        1.56,
+        0.3,
+        0.87
+      ],
+      "samplePosition": [
+        -1.4571592705034022,
+        2.52,
+        1.5917137939047639
+      ],
+      "balancePosition": [
+        -0.77,
+        0.18,
+        1.96
+      ],
+      "sampleTilt": 0,
+      "receiverFill": 0
+    },
+    {
+      "label": "spinning-7s",
+      "stage": 2,
+      "progress": 0.43750000000000283,
+      "phase": "spinning",
+      "lidOpen": 0,
+      "spinning": true,
+      "sampleCapOpen": 0,
+      "receiverCapOpen": 0,
+      "streamVisible": false,
+      "streamStart": [
+        -1.0922747420075505,
+        1.42,
+        0.8410537477220245
+      ],
+      "streamEnd": [
+        1.56,
+        0.3,
+        0.87
+      ],
+      "samplePosition": [
+        -1.0922747420075505,
+        0.87,
+        0.8410537477220245
+      ],
+      "balancePosition": [
+        -1.3477252579924495,
+        0.87,
+        -0.0010537477220244895
+      ],
+      "sampleTilt": 0,
+      "receiverFill": 0
+    },
+    {
+      "label": "unloading-11.5s",
+      "stage": 2,
+      "progress": 0.7187499999999971,
+      "phase": "unloading",
+      "lidOpen": 1,
+      "spinning": false,
+      "sampleCapOpen": 0,
+      "receiverCapOpen": 0,
+      "streamVisible": false,
+      "streamStart": [
+        0.46778648752907886,
+        3.1900000000000004,
+        0.7219200480881269
+      ],
+      "streamEnd": [
+        1.56,
+        0.3,
+        0.87
+      ],
+      "samplePosition": [
+        0.46778648752907886,
+        2.64,
+        0.7219200480881269
+      ],
+      "balancePosition": [
+        -1.66,
+        1.736496110583298,
+        0.42
+      ],
+      "sampleTilt": 0,
+      "receiverFill": 0
+    },
+    {
+      "label": "pouring-14s",
+      "stage": 2,
+      "progress": 0.8749999999999923,
+      "phase": "pouring",
+      "lidOpen": 0.15625000000014366,
+      "spinning": false,
+      "sampleCapOpen": 1,
+      "receiverCapOpen": 1,
+      "streamVisible": true,
+      "streamStart": [
+        1.56,
+        2.24,
+        0.87
+      ],
+      "streamEnd": [
+        1.56,
+        1.1154152199072687,
+        0.87
+      ],
+      "samplePosition": [
+        1.079776861270866,
+        2.508115156283898,
+        0.87
+      ],
+      "balancePosition": [
+        -0.77,
+        0.18,
+        1.96
+      ],
+      "sampleTilt": -2.08,
+      "receiverFill": 0.5623553240739785
+    },
+    {
+      "label": "generation-2-transfer-complete",
+      "stage": 3,
+      "progress": 0,
+      "phase": "complete",
+      "lidOpen": 0,
+      "spinning": false,
+      "sampleCapOpen": 0,
+      "receiverCapOpen": 0,
+      "streamVisible": false,
+      "streamStart": [
+        -1.67,
+        0.73,
+        1.96
+      ],
+      "streamEnd": [
+        1.56,
+        1.75,
+        0.87
+      ],
+      "samplePosition": [
+        -1.67,
+        0.18,
+        1.96
+      ],
+      "balancePosition": [
+        -0.77,
+        0.18,
+        1.96
+      ],
+      "sampleTilt": 0,
+      "receiverFill": 1
+    },
+    {
+      "label": "new-trial",
+      "stage": 0,
+      "progress": 0,
+      "phase": "ready",
+      "lidOpen": 1,
+      "spinning": false,
+      "sampleCapOpen": 0,
+      "receiverCapOpen": 0,
+      "streamVisible": false,
+      "streamStart": [
+        -1.67,
+        0.73,
+        1.96
+      ],
+      "streamEnd": [
+        1.56,
+        0.3,
+        0.87
+      ],
+      "samplePosition": [
+        -1.67,
+        0.18,
+        1.96
+      ],
+      "balancePosition": [
+        -0.77,
+        0.18,
+        1.96
+      ],
+      "sampleTilt": 0,
+      "receiverFill": 0
+    },
+    {
+      "label": "generation-4-transfer-complete",
+      "stage": 3,
+      "progress": 0,
+      "phase": "complete",
+      "lidOpen": 0,
+      "spinning": false,
+      "sampleCapOpen": 0,
+      "receiverCapOpen": 0,
+      "streamVisible": false,
+      "streamStart": [
+        -1.67,
+        0.73,
+        1.96
+      ],
+      "streamEnd": [
+        1.56,
+        1.75,
+        0.87
+      ],
+      "samplePosition": [
+        -1.67,
+        0.18,
+        1.96
+      ],
+      "balancePosition": [
+        -0.77,
+        0.18,
+        1.96
+      ],
+      "sampleTilt": 0,
+      "receiverFill": 1
+    },
+    {
+      "label": "active-pour-before-reset",
+      "stage": 2,
+      "progress": 0.8749999999999913,
+      "phase": "pouring",
+      "lidOpen": 0.15625000000016243,
+      "spinning": false,
+      "sampleCapOpen": 1,
+      "receiverCapOpen": 1,
+      "streamVisible": true,
+      "streamStart": [
+        1.56,
+        2.24,
+        0.87
+      ],
+      "streamEnd": [
+        1.56,
+        1.1154152199072507,
+        0.87
+      ],
+      "samplePosition": [
+        1.079776861270866,
+        2.508115156283898,
+        0.87
+      ],
+      "balancePosition": [
+        -0.77,
+        0.18,
+        1.96
+      ],
+      "sampleTilt": -2.08,
+      "receiverFill": 0.562355324073966
+    },
+    {
+      "label": "reset",
+      "stage": 0,
+      "progress": 0,
+      "phase": "ready",
+      "lidOpen": 1,
+      "spinning": false,
+      "sampleCapOpen": 0,
+      "receiverCapOpen": 0,
+      "streamVisible": false,
+      "streamStart": [
+        -1.67,
+        0.73,
+        1.96
+      ],
+      "streamEnd": [
+        1.56,
+        0.3,
+        0.87
+      ],
+      "samplePosition": [
+        -1.67,
+        0.18,
+        1.96
+      ],
+      "balancePosition": [
+        -0.77,
+        0.18,
+        1.96
+      ],
+      "sampleTilt": 0,
+      "receiverFill": 0
+    }
+  ],
+  "screenshots": [
+    "output/playwright/meselson/01-prepared-bench.png",
+    "output/playwright/meselson/animation-generation-1-transfer-complete.png",
+    "output/playwright/meselson/02-generation-one.png",
+    "output/playwright/meselson/animation-template-copying.png",
+    "output/playwright/meselson/animation-loading-vials.png",
+    "output/playwright/meselson/animation-closed-centrifuge.png",
+    "output/playwright/meselson/animation-withdraw-sample.png",
+    "output/playwright/meselson/animation-pour-into-enlarged-result.png",
+    "output/playwright/meselson/animation-generation-2-transfer-complete.png",
+    "output/playwright/meselson/03-generation-two-results.png",
+    "output/playwright/meselson/responsive-1024x768.png",
+    "output/playwright/meselson/responsive-844x390.png",
+    "output/playwright/meselson/animation-generation-4-transfer-complete.png",
+    "output/playwright/meselson/04-generation-four-results.png",
+    "output/playwright/meselson/05-focus-mode.png"
+  ],
+  "errors": [],
+  "passed": true
+}

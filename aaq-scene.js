@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.js?v=20260823-1';
-import { calculateAAQResult } from './aaq-models.js';
+import { calculateAAQResult } from './aaq-models.js?v=20260928-2';
 import { createMainsLead } from './mains-leads.js?v=20260908-4';
+import { buildMeselsonScene } from './aaq-meselson-scene.js?v=20260928-2';
 
 // The AAQ bench uses actual three-dimensional apparatus. Each view owns its
 // geometries, materials and textures, so switching practicals releases GPU work.
@@ -146,6 +147,7 @@ export class AAQScene {
   }
   switchPractical(practical) {
     disposeTree(this.root); this.root.clear(); this.updates = []; this.lastScreen = -1; this.lastState = ''; this.key = `${practical.id}:${practical.scene}`;
+    if (practical.scene === 'meselson') { buildMeselsonScene(this); return; }
     const builders = { microscopy: 'microscopy', dna: 'dna', gel: 'gel', colorimeter: 'colorimeter', centrifuge: 'centrifuge', respirometer: 'respirometer', enzyme: 'enzyme', foodtest: 'foodtest', spirometer: 'spirometer', pulse: 'pulse', reflex: 'reflex', antimicrobial: 'antimicrobial' };
     this[builders[practical.scene] || 'microscopy'](practical);
   }

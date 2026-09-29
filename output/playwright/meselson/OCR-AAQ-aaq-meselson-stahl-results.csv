@@ -1,0 +1,8 @@
+﻿"Course","OCR AAQ Human Biology"
+"Practical","Meselson–Stahl DNA replication"
+"Source","https://www.ocr.org.uk/Images/697578-specification-cambridge-advanced-national-in-human-biology.pdf#page=60"
+"Historical source","https://authors.library.caltech.edu/records/pggy5-n0t48"
+"Data type","Synthetic learning simulation; not NEA evidence or clinical data"
+"Trial","Generations in 14N","Heavy DNA (%)","Hybrid DNA (%)","Light DNA (%)","Interpretation"
+"1","1","0","100","0","One intermediate-density band rules out conservative replication, which predicts separate heavy and light bands. Semi-conservative and dispersive replication both predict a single intermediate band at generation 1."
+"2","2","0","50","50","Separate intermediate and light bands support semi-conservative replication. Dispersive replication predicts one band that shifts towards the light position. The hybrid band stays midway; its proportion halves with each further generation."
