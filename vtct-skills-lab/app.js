@@ -39,6 +39,7 @@ let stage = null;
 function selectPractical(id, { pushHash = true } = {}) {
   const p = getPractical(id); if (!p) return;
   const q = getQualification(p.qual);
+  menuOpen = false;
   state.tab = q.tab; state.qual = q.id; state.practical = id;
   qualStore(q.id).lastPractical = id;
   (store.lastQual ||= {})[q.tab] = q.id; store.lastActiveQual = q.id;
@@ -76,23 +77,31 @@ function pushStage(snap = false) {
 }
 
 // ── Rendering
+let menuOpen = false;
 function renderTabs() {
-  $('#tabs').innerHTML = TABS.map(t => `<button role="tab" type="button" id="tab-${t.id}" data-tab="${t.id}" aria-selected="${t.id === state.tab}" tabindex="${t.id === state.tab ? 0 : -1}"><span aria-hidden="true">${t.icon}</span>${esc(t.label)}</button>`).join('');
-}
-function renderQuals() {
-  const quals = QUALIFICATIONS.filter(q => q.tab === state.tab);
-  $('#qual-cards').innerHTML = quals.map(q => {
-    const list = practicalsFor(q.id), done = list.filter(p => isComplete(p.id)).length, active = q.id === state.qual;
-    return `<button type="button" class="qual-card${active ? ' is-active' : ''}" data-qual="${q.id}" aria-pressed="${active}" style="--accent:${q.accent}">
-      <span class="qual-icon" aria-hidden="true">${q.icon}</span>
-      <span class="qual-copy">
-        <span class="qual-eyebrow">${esc(q.code)} · LEVEL ${q.level}</span>
-        <strong>${esc(q.title)}</strong>
-        <small>${list.length} practicals · ${list.length} practice questions · ${esc(q.passMark)} · <b>${done}/${list.length} complete</b></small>
-      </span>
-      ${active ? '<span class="qual-active">✓ Active</span>' : ''}
-    </button>`;
+  $('#tabs').innerHTML = TABS.map(t => {
+    const quals = QUALIFICATIONS.filter(q => q.tab === t.id), hasMenu = quals.length > 1, selected = t.id === state.tab;
+    const activeQ = getQualification(state.qual);
+    const badge = hasMenu && selected ? `<span class="lvl">Level ${activeQ.level}</span>` : '';
+    const button = `<button role="tab" type="button" id="tab-${t.id}" data-tab="${t.id}" aria-selected="${selected}" tabindex="${selected ? 0 : -1}"${hasMenu ? ` aria-haspopup="menu" aria-expanded="${menuOpen}" aria-controls="menu-${t.id}"` : ''}><span aria-hidden="true">${t.icon}</span>${esc(t.label)}${badge}${hasMenu ? '<span class="caret" aria-hidden="true">▾</span>' : ''}</button>`;
+    if (!hasMenu) return `<div class="tab-wrap">${button}</div>`;
+    const items = quals.map(q => {
+      const list = practicalsFor(q.id), done = list.filter(p => isComplete(p.id)).length, active = q.id === state.qual;
+      return `<button type="button" role="menuitemradio" class="menu-item${active ? ' is-active' : ''}" data-qual="${q.id}" aria-checked="${active}" style="--accent:${q.accent}">
+        <span class="menu-icon" aria-hidden="true">${q.icon}</span>
+        <span class="menu-copy"><span class="menu-eyebrow">${esc(q.code)} · LEVEL ${q.level}</span><strong>${esc(q.title)}</strong>
+        <small>${list.length} practicals · ${esc(q.passMark)} · <b>${done}/${list.length} complete</b></small></span>
+        ${active ? '<span class="menu-check" aria-label="Active">✓</span>' : ''}</button>`;
+    }).join('');
+    return `<div class="tab-wrap has-menu">${button}<div class="menu" id="menu-${t.id}" role="menu" aria-label="${esc(t.label)} qualifications"${menuOpen ? '' : ' hidden'}>${items}</div></div>`;
   }).join('');
+}
+function setMenu(open, { focus = false } = {}) {
+  const hadFocus = $('#tabs').contains(document.activeElement) && !document.activeElement.closest('.menu');
+  menuOpen = open; renderTabs();
+  if (hadFocus && !focus) $(`#tab-${state.tab}`)?.focus();
+  if (open && focus) $('.menu-item.is-active, .menu-item')?.focus();
+  if (!open && focus) $('#tab-beauty')?.focus();
 }
 function renderCatalogue() {
   const q = getQualification(state.qual), list = practicalsFor(q.id), done = list.filter(p => isComplete(p.id)).length;
@@ -101,7 +110,7 @@ function renderCatalogue() {
       <span class="cat-icon" aria-hidden="true">${p.icon}</span>
       <span class="cat-copy"><strong>${esc(p.title)}</strong><small>${esc(p.area)}</small></span>
       ${isComplete(p.id) ? '<span class="cat-done" title="Complete" aria-label="Complete">✓</span>' : ''}
-    </button>`).join('') + `</div>`;
+    </button>`).join('') + `</div><p class="cat-foot">${esc(DISCLAIMER)}</p>`;
 }
 function renderIntro() {
   const { p } = current(), q = getQualification(p.qual);
@@ -170,12 +179,12 @@ function renderInspector() {
     <section class="panel"><h3>Notes</h3><label class="sr-only" for="notes">Notes for ${esc(p.title)}</label><textarea id="notes" rows="4" placeholder="Record observations, client-care points and evaluation…">${esc(rec.notes)}</textarea></section>
     <section class="panel safety"><h3>Safety &amp; model limits</h3><p><b>Safe practice:</b> ${esc(p.caution)}</p><p><b>Equipment:</b> ${esc(p.equipment.join(', '))}.</p><p><b>Model limit:</b> ${esc(p.simLimit)}</p></section>`;
 }
-function renderAll() { renderTabs(); renderQuals(); renderCatalogue(); renderIntro(); renderSteps(); renderInspector(); $('#disclaimer').textContent = DISCLAIMER; }
+function renderAll() { renderTabs(); renderCatalogue(); renderIntro(); renderSteps(); renderInspector(); }
 function refreshLive() {
   $('#reading-panel .reading')?.replaceWith(Object.assign(document.createElement('div'), { innerHTML: readingHTML() }).firstElementChild);
   pushStage();
 }
-function refreshProgress() { renderQuals(); renderCatalogue(); $('#evidence').innerHTML = evidenceHTML(); renderSteps(); }
+function refreshProgress() { renderTabs(); renderCatalogue(); $('#evidence').innerHTML = evidenceHTML(); renderSteps(); }
 
 // ── CSV
 function csvEscape(v) { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
@@ -197,23 +206,30 @@ function qualCSV(qualId) {
 
 // ── Events
 document.addEventListener('click', event => {
+  if (menuOpen && !event.target.closest('.tab-wrap.has-menu')) setMenu(false);
   const t = event.target.closest('button'); if (!t) return;
-  if (t.dataset.tab) return selectTab(t.dataset.tab);
+  if (t.dataset.tab) {
+    const hasMenu = QUALIFICATIONS.filter(q => q.tab === t.dataset.tab).length > 1;
+    if (!hasMenu) return selectTab(t.dataset.tab);
+    const wasOpen = menuOpen;
+    if (state.tab !== t.dataset.tab) selectTab(t.dataset.tab);
+    return setMenu(!wasOpen);
+  }
   if (t.dataset.qual) return selectQualification(t.dataset.qual);
   if (t.dataset.practical) return selectPractical(t.dataset.practical);
   if (t.dataset.step !== undefined) {
     const { rec } = current(); rec.step = Number(t.dataset.step); rec.visited ||= []; if (!rec.visited.includes(rec.step)) rec.visited.push(rec.step);
-    renderSteps(); $('#evidence').innerHTML = evidenceHTML(); renderQuals(); renderCatalogue(); pushStage(); save(); return;
+    renderSteps(); $('#evidence').innerHTML = evidenceHTML(); renderTabs(); renderCatalogue(); pushStage(); save(); return;
   }
   if (t.id === 'record') {
     const { p, rec, result } = current();
     rec.step = Math.max(rec.step, 2); rec.visited ||= []; if (!rec.visited.includes(rec.step)) rec.visited.push(rec.step);
     rec.trial = (rec.trial || 0) + 1;
     rec.rows.push({ trial: rec.trial, parameter: rec.value, value: result.value, label: result.label, unit: result.unit, status: result.status });
-    save(); renderInspector(); renderSteps(); renderQuals(); renderCatalogue(); pushStage(); $('#record')?.focus(); return;
+    save(); renderInspector(); renderSteps(); renderTabs(); renderCatalogue(); pushStage(); $('#record')?.focus(); return;
   }
   if (t.id === 'csv') { const { p } = current(); return download(`${p.id}-readings.csv`, practicalCSV(p.id)); }
-  if (t.id === 'clear') { if (!confirm('Clear all readings for this practical?')) return; const { rec } = current(); rec.rows = []; rec.trial = 0; save(); renderInspector(); renderQuals(); renderCatalogue(); return; }
+  if (t.id === 'clear') { if (!confirm('Clear all readings for this practical?')) return; const { rec } = current(); rec.rows = []; rec.trial = 0; save(); renderInspector(); renderTabs(); renderCatalogue(); return; }
   if (t.id === 'export-all') return download(`${state.qual}-all-readings.csv`, qualCSV(state.qual));
   if (t.id === 'reset-qual') {
     const q = getQualification(state.qual); if (!confirm(`Reset all progress for ${q.title}? Other courses are not affected.`)) return;
@@ -232,11 +248,25 @@ document.addEventListener('input', event => {
   } else if (event.target.id === 'notes') { current().rec.notes = event.target.value; save(); }
 });
 $('#tabs').addEventListener('keydown', event => {
+  const menu = event.target.closest('.menu');
+  if (menu) {
+    const items = [...menu.querySelectorAll('.menu-item')], i = items.indexOf(document.activeElement);
+    if (event.key === 'Escape') { event.preventDefault(); setMenu(false, { focus: true }); }
+    else if (event.key === 'ArrowDown') { event.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); items[(i + items.length - 1) % items.length].focus(); }
+    else if (event.key === 'Home') { event.preventDefault(); items[0].focus(); }
+    else if (event.key === 'End') { event.preventDefault(); items.at(-1).focus(); }
+    else if (event.key === 'Tab') setMenu(false);
+    return;
+  }
   const ids = TABS.map(t => t.id), i = ids.indexOf(state.tab);
+  if (event.target.id === `tab-${state.tab}` && event.key === 'ArrowDown' && QUALIFICATIONS.filter(q => q.tab === state.tab).length > 1) { event.preventDefault(); setMenu(true, { focus: true }); return; }
+  if (event.key === 'Escape' && menuOpen) { setMenu(false, { focus: true }); return; }
   const next = { ArrowRight: (i + 1) % ids.length, ArrowLeft: (i + ids.length - 1) % ids.length, Home: 0, End: ids.length - 1 }[event.key];
   if (next === undefined) return;
-  event.preventDefault(); selectTab(ids[next]); $(`#tab-${ids[next]}`)?.focus();
+  event.preventDefault(); menuOpen = false; selectTab(ids[next]); $(`#tab-${ids[next]}`)?.focus();
 });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && menuOpen) setMenu(false, { focus: $('#tabs').contains(document.activeElement) }); });
 window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && id !== state.practical && getPractical(id)) selectPractical(id, { pushHash: false }); });
 window.addEventListener('beforeunload', () => { clearTimeout(saveTimer); try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* ignore */ } });
 

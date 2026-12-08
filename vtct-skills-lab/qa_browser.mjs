@@ -19,7 +19,7 @@ let failures = 0;
 const check = (cond, msg) => { if (!cond) { failures++; console.log('FAIL', msg); } };
 const results = [];
 
-async function visit(id, qualTab) {
+async function visit(id) {
   await page.evaluate(i => window.__lab.select(i), id);
   await page.waitForTimeout(250);
   await page.evaluate(() => window.__lab.setStep(2));
@@ -29,24 +29,47 @@ async function visit(id, qualTab) {
   await page.screenshot({ path: `${out}/${id}.png` });
 }
 
-for (const tab of ['hairdressing', 'beauty']) {
-  await page.click(`#tab-${tab}`);
-  await page.waitForSelector('.cat-item');
-  const tabIds = await page.evaluate(() => [...document.querySelectorAll('.cat-item')].map(b => b.dataset.practical));
-  check(tabIds.length > 0, `${tab} has practicals`);
-  if (tab === 'beauty') {
-    const cards = await page.$$eval('.qual-card', c => c.length);
-    check(cards === 2, `beauty tab shows 2 qualification cards, got ${cards}`);
-    await page.click('[data-qual="beauty-l3"]');
-    const l3 = await page.evaluate(() => [...document.querySelectorAll('.cat-item')].map(b => b.dataset.practical));
-    check(l3.every(i => i.startsWith('beauty-')) && l3.length === 6, 'L3 list');
-    await page.click('[data-qual="beauty-l2"]');
-  } else {
-    check((await page.$$eval('.qual-card', c => c.length)) === 1, 'hair tab shows 1 card');
-  }
-  for (const id of await page.evaluate(() => [...document.querySelectorAll('.cat-item')].map(b => b.dataset.practical))) await visit(id, tab);
-  if (tab === 'beauty') { await page.click('[data-qual="beauty-l3"]'); for (const id of await page.evaluate(() => [...document.querySelectorAll('.cat-item')].map(b => b.dataset.practical))) await visit(id, tab); }
+const ids2 = async () => page.evaluate(() => [...document.querySelectorAll('.cat-item')].map(b => b.dataset.practical));
+check((await page.$$('.quals, .qual-card')).length === 0, 'active qualification container removed');
+
+// Hairdressing tab
+await page.click('#tab-hairdressing');
+check(!(await page.$('#menu-hairdressing')), 'hairdressing has no dropdown');
+for (const id of await ids2()) await visit(id);
+
+// Beauty tab: the button opens a dropdown with the two levels
+await page.click('#tab-beauty');
+check(await page.isVisible('#menu-beauty'), 'beauty dropdown opens on click');
+check((await page.$$eval('#menu-beauty .menu-item', i => i.length)) === 2, 'dropdown lists two levels');
+check((await page.getAttribute('#tab-beauty', 'aria-expanded')) === 'true', 'aria-expanded true when open');
+await page.keyboard.press('Escape');
+check(!(await page.isVisible('#menu-beauty')), 'Escape closes dropdown');
+await page.click('#tab-beauty');
+await page.click('body', { position: { x: 5, y: 500 } });
+check(!(await page.isVisible('#menu-beauty')), 'outside click closes dropdown');
+for (const q of ['beauty-l2', 'beauty-l3']) {
+  await page.click('#tab-beauty');
+  await page.click(`[data-qual="${q}"]`);
+  check(!(await page.isVisible('#menu-beauty')), `dropdown closes after choosing ${q}`);
+  const list = await ids2();
+  check(list.length === 6 && list.every(i => i.startsWith('beauty-')), `${q} list`);
+  check((await page.textContent('#tab-beauty')).includes(q === 'beauty-l2' ? 'Level 2' : 'Level 3'), `${q} level badge on button`);
+  for (const id of list) await visit(id);
 }
+
+// One-screen layout: no page scroll on common desktop sizes.
+for (const [w, h] of [[1920, 1080], [1480, 940], [1366, 768], [1280, 720]]) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.waitForTimeout(300);
+  const m = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: innerHeight, bh: document.body.scrollHeight, stage: document.querySelector('.stage-wrap').getBoundingClientRect().height, wsScroll: document.querySelector('.workspace').scrollHeight - document.querySelector('.workspace').clientHeight }));
+  check(m.sh <= m.ih && m.bh <= m.ih, `${w}x${h} fits one screen (scrollHeight ${m.sh} vs ${m.ih})`);
+  check(m.wsScroll <= 1, `${w}x${h} workspace needs no scroll (${m.wsScroll})`);
+  check(m.stage >= 220, `${w}x${h} stage height ${m.stage}`);
+  console.log(`${w}x${h}: stage ${Math.round(m.stage)}px`);
+  if (w === 1480) await page.screenshot({ path: `${out}/fit-1480.png` });
+  if (w === 1280) await page.screenshot({ path: `${out}/fit-1280.png` });
+}
+await page.setViewportSize({ width: 1480, height: 940 });
 check(results.length === 19, `visited 19 practicals, got ${results.length}`);
 
 // Interaction test on one practical: record readings, answer question, complete.

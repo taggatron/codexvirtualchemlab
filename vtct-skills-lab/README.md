@@ -21,7 +21,7 @@ The folder is self-contained (its own `vendor/three.module.js`) and is a plain s
 | Beauty treatments | Level 2 Beauty Therapy Studies (600/8660/9) | 6 |
 | Beauty treatments | Level 3 Beauty Therapy Treatments (500/8964/X) | 6 |
 
-Switch qualifications with the cards under the header. Progress (readings, notes, answers, stage visits) is stored **separately per qualification** in this browser's `localStorage`. **Reset this course** only clears the active qualification.
+Click **Beauty treatments** in the top bar to open a dropdown and choose Level 2 or Level 3. The app fits one browser window with no page scroll on desktop (the practicals list and controls panel scroll inside their own columns). Progress (readings, notes, answers, stage visits) is stored **separately per qualification** in this browser's `localStorage`. **Reset this course** only clears the active qualification.
 
 A practical is marked complete when you have visited all four stages, recorded at least 3 readings at 2 or more settings, and answered the practice question correctly.
 
