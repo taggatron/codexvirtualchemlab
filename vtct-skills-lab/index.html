@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Practical Lab — VTCT Skills Hairdressing &amp; Beauty Therapy</title>
+  <meta name="description" content="Interactive 3D practical lab for VTCT Skills Hairdressing and Beauty Therapy qualifications." />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css?v=1" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><span>VTCT SKILLS</span><strong>Practical Lab</strong></div>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Pathway"></div>
+      <div class="top-actions">
+        <button class="ghost" id="export-all" type="button">Export all readings (CSV)</button>
+        <button class="ghost" id="reset-qual" type="button">Reset this course</button>
+      </div>
+    </header>
+
+    <section class="quals" aria-labelledby="quals-title">
+      <h2 id="quals-title"><span aria-hidden="true">📖</span> Active qualification</h2>
+      <p class="quals-sub">Switch between VTCT Skills pathways at any time. Your progress on each course remains saved separately in this browser.</p>
+      <div class="qual-cards" id="qual-cards"></div>
+    </section>
+
+    <div class="layout">
+      <nav class="catalogue" id="catalogue" aria-label="Practicals"></nav>
+
+      <main class="workspace" id="workspace">
+        <div class="intro" id="intro"></div>
+        <div class="stage-wrap">
+          <canvas id="stage" tabindex="0" aria-label="Interactive 3D practical scene. Drag to rotate, arrow keys to orbit, double-click to reset."></canvas>
+          <div class="stage-hint" aria-hidden="true">Drag to rotate · double-click to reset</div>
+          <div class="stage-step" id="stage-step" aria-live="polite"></div>
+          <p class="stage-fallback" id="stage-fallback" hidden>3D view unavailable in this browser — the readings, notebook and questions still work.</p>
+        </div>
+        <ol class="steps" id="steps"></ol>
+      </main>
+
+      <aside class="inspector" id="inspector" aria-label="Controls and results"></aside>
+    </div>
+    <footer class="disclaimer" id="disclaimer"></footer>
+  </div>
+  <script type="module" src="app.js?v=1"></script>
+</body>
+</html>

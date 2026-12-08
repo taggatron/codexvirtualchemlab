@@ -1,0 +1,10 @@
+{
+  "name": "vtct-skills-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node qa_models.mjs",
+    "test:browser": "node qa_browser.mjs"
+  }
+}
