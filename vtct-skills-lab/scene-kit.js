@@ -1,18 +1,116 @@
+// Shared building blocks for the 3D practical scenes: physically based materials,
+// procedural textures, rounded/lathe geometry, hair strands, a sculpted head and hand.
+// Everything is generated in code (no external assets) so the app stays self-contained.
 import * as THREE from './vendor/three.module.js';
 export { THREE };
 
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const smoothstep = t => { const c = clamp(t); return c * c * (3 - 2 * c); };
+export function rng(seed = 1) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-export function mat(color, o = {}) {
-  return new THREE.MeshStandardMaterial({
-    color, roughness: o.rough ?? 0.55, metalness: o.metal ?? 0, emissive: o.emissive ?? 0x000000, emissiveIntensity: o.ei ?? 1,
-    transparent: o.opacity !== undefined && o.opacity < 1, opacity: o.opacity ?? 1, side: o.side ?? THREE.FrontSide, depthWrite: o.depthWrite ?? true,
+// Colour ramp: stops is an array of colours, t in 0..1.
+export const colorAt = (stops, t) => {
+  const arr = stops.map(c => new THREE.Color(c));
+  const f = clamp(t) * (arr.length - 1), i = Math.min(arr.length - 2, Math.floor(f));
+  return arr[i].clone().lerp(arr[i + 1], f - i);
+};
+
+// ───────────────────────────────────────────────────────── procedural textures
+const texCache = new Map();
+function cached(key, make) { if (!texCache.has(key)) texCache.set(key, make()); return texCache.get(key); }
+function canvasTexture(w, h, draw, { repeat = [1, 1], srgb = true, aniso = 8 } = {}) {
+  const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+  draw(canvas.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(...repeat); tex.anisotropy = aniso;
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+export { canvasTexture };
+// Fractal value noise (greyscale) built from upscaled random grids.
+export function noiseTexture({ size = 256, seed = 3, octaves = 4, base = 0.5, amount = 0.5, repeat = [1, 1], srgb = false } = {}) {
+  return cached(`noise|${size}|${seed}|${octaves}|${base}|${amount}|${repeat}|${srgb}`, () => canvasTexture(size, size, (ctx, w, h) => {
+    const r = rng(seed); ctx.fillStyle = `rgb(${base * 255},${base * 255},${base * 255})`; ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    for (let o = 0; o < octaves; o++) {
+      const n = 4 << o, g = document.createElement('canvas'); g.width = g.height = n;
+      const gc = g.getContext('2d'), id = gc.createImageData(n, n);
+      for (let i = 0; i < n * n; i++) { const v = r() * 255; id.data.set([v, v, v, 255], i * 4); }
+      gc.putImageData(id, 0, 0); ctx.globalAlpha = amount / (o + 1); ctx.drawImage(g, 0, 0, w, h);
+    }
+    ctx.globalAlpha = 1;
+  }, { repeat, srgb }));
+}
+export function woodTexture(light = '#d8b48a', dark = '#a77c52', { repeat = [1, 1] } = {}) {
+  return cached(`wood|${light}|${dark}|${repeat}`, () => canvasTexture(1024, 512, (ctx, w, h) => {
+    const r = rng(11); ctx.fillStyle = light; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) {
+      const y = r() * h, th = 0.5 + r() * 2.5; ctx.strokeStyle = dark; ctx.globalAlpha = 0.04 + r() * 0.14; ctx.lineWidth = th;
+      ctx.beginPath(); ctx.moveTo(0, y);
+      for (let x = 0; x <= w; x += 64) ctx.lineTo(x, y + Math.sin(x * 0.01 + i) * (2 + r() * 5));
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.08; ctx.fillStyle = dark;
+    for (let k = 0; k < 4; k++) { const cx = r() * w, cy = r() * h; ctx.beginPath(); ctx.ellipse(cx, cy, 40 + r() * 60, 6 + r() * 8, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }, { repeat }));
+}
+export function weaveTexture({ repeat = [6, 6], loops = false } = {}) {
+  return cached(`weave|${repeat}|${loops}`, () => canvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h); const r = rng(5);
+    if (loops) { for (let i = 0; i < 1400; i++) { const x = r() * w, y = r() * h, rad = 2 + r() * 3; const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, '#ffffff'); g.addColorStop(1, 'rgba(128,128,128,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill(); } return; }
+    for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) { const flip = ((x + y) / 8) % 2; ctx.fillStyle = flip ? '#a0a0a0' : '#606060'; ctx.fillRect(x, y, 8, 8); }
+  }, { repeat, srgb: false }));
+}
+export function skinBumpTexture() {
+  return cached('skinbump', () => canvasTexture(512, 512, (ctx, w, h) => {
+    const r = rng(21); ctx.fillStyle = '#9a9a9a'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5200; i++) { const x = r() * w, y = r() * h, rad = 0.6 + r() * 1.6; ctx.fillStyle = `rgba(${r() > 0.5 ? 40 : 235},${r() > 0.5 ? 40 : 235},${r() > 0.5 ? 40 : 235},.5)`; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill(); }
+  }, { repeat: [3, 3], srgb: false }));
+}
+export function labelTexture(lines, { w = 512, h = 256, bg = '#ffffff', fg = '#2a2320', accent = '#a8402b', font = 'system-ui, sans-serif' } = {}) {
+  return canvasTexture(w, h, (ctx) => {
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h); ctx.fillStyle = accent; ctx.fillRect(0, 0, w, h * 0.16); ctx.fillRect(0, h * 0.9, w, h * 0.1);
+    ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const list = Array.isArray(lines) ? lines : [lines];
+    list.forEach((t, i) => { ctx.font = `${i === 0 ? 'bold ' : ''}${i === 0 ? 62 : 38}px ${font}`; ctx.fillText(t, w / 2, h * (0.4 + i * 0.25), w - 40); });
   });
 }
-export const glassMat = (color = 0xd8f1f4, opacity = 0.28) => mat(color, { rough: 0.08, metal: 0.05, opacity, side: THREE.DoubleSide, depthWrite: false });
 
+// ───────────────────────────────────────────────────────── materials
+export function mat(color, o = {}) {
+  const m = new THREE.MeshPhysicalMaterial({
+    color, roughness: o.rough ?? 0.55, metalness: o.metal ?? 0,
+    emissive: o.emissive ?? 0x000000, emissiveIntensity: o.ei ?? 1,
+    transparent: o.transparent ?? (o.opacity !== undefined && o.opacity < 1), opacity: o.opacity ?? 1,
+    side: o.side ?? THREE.FrontSide, depthWrite: o.depthWrite ?? true,
+    clearcoat: o.clearcoat ?? 0, clearcoatRoughness: o.ccRough ?? 0.1,
+    sheen: o.sheen ?? 0, sheenColor: new THREE.Color(o.sheenColor ?? 0xffffff), sheenRoughness: o.sheenRough ?? 0.5,
+    envMapIntensity: o.envI ?? 1, anisotropy: o.anisotropy ?? 0, vertexColors: !!o.vertexColors,
+    transmission: o.transmission ?? 0, thickness: o.thickness ?? 0, ior: o.ior ?? 1.45, specularIntensity: o.specular ?? 1,
+  });
+  for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'alphaMap', 'metalnessMap']) if (o[k]) m[k] = o[k];
+  if (o.bumpScale !== undefined) m.bumpScale = o.bumpScale;
+  if (o.alphaTest !== undefined) m.alphaTest = o.alphaTest;
+  return m;
+}
+export const plastic = (color, o = {}) => mat(color, { rough: 0.32, clearcoat: 0.55, ccRough: 0.12, ...o });
+export const ceramic = (color = 0xf5f2ec, o = {}) => mat(color, { rough: 0.12, clearcoat: 1, ccRough: 0.04, ...o });
+export const rubber = (color, o = {}) => mat(color, { rough: 0.85, ...o });
+export const metalMat = (color = 0xcfd5da, o = {}) => mat(color, { metal: 1, rough: o.brushed ? 0.38 : 0.16, anisotropy: o.brushed ? 0.85 : 0, envI: 1.4, ...o });
+export const chrome = (o = {}) => metalMat(0xf0f3f6, { rough: 0.06, envI: 1.8, ...o });
+export const fabric = (color, o = {}) => mat(color, { rough: 1, sheen: 1, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.5), sheenRough: 0.6, bumpMap: weaveTexture({ repeat: o.repeat || [8, 8], loops: o.terry ?? true }), bumpScale: o.bump ?? 1.4, ...o });
+export const woodMat = (color = 0xffffff, o = {}) => mat(color, { rough: 0.55, clearcoat: 0.25, ccRough: 0.4, map: woodTexture(o.light, o.dark, { repeat: o.repeat || [1, 1] }), bumpMap: noiseTexture({ size: 256, seed: 8, octaves: 3, repeat: o.repeat || [1, 1] }), bumpScale: 0.4, ...o });
+export function glass(o = {}) {
+  return mat(o.color ?? 0xdcf3f6, { rough: o.rough ?? 0.03, clearcoat: 1, ccRough: 0.02, opacity: o.opacity ?? 0.2, transparent: true, side: THREE.DoubleSide, depthWrite: false, envI: o.envI ?? 2.4, ior: 1.5, specular: 1, ...o.extra });
+}
+export const glassMat = (color = 0xdcf3f6, opacity = 0.24) => glass({ color, opacity });
+export const liquid = (color, o = {}) => mat(color, { rough: 0.05, clearcoat: 1, ccRough: 0.03, opacity: o.opacity ?? 0.88, transparent: true, depthWrite: false, envI: 1.6, ...o });
+export const skinMat = (color = 0xe8b99a, o = {}) => mat(color, { rough: 0.52, sheen: 0.7, sheenColor: 0xffb89a, sheenRough: 0.45, clearcoat: 0.12, ccRough: 0.35, bumpMap: skinBumpTexture(), bumpScale: o.bump ?? 0.25, ...o });
+export const hairMat = (color = 0x4a2f1c, o = {}) => mat(color, { rough: 0.33, anisotropy: 0.9, clearcoat: 0.35, ccRough: 0.25, sheen: 0.5, sheenColor: 0xffe8d0, side: THREE.DoubleSide, vertexColors: true, ...o });
+
+// ───────────────────────────────────────────────────────── geometry helpers
 export function add(parent, geometry, material, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(...pos); mesh.rotation.set(...rot); mesh.scale.set(...scale);
@@ -20,51 +118,317 @@ export function add(parent, geometry, material, pos = [0, 0, 0], rot = [0, 0, 0]
   parent.add(mesh);
   return mesh;
 }
+// Smooth rounded box (same construction as three's RoundedBoxGeometry).
+export function roundedBoxGeometry(w, h, d, radius = 0.05, segments = 3) {
+  const n = segments * 2 + 1, g = new THREE.BoxGeometry(1, 1, 1, n, n, n), pos = g.attributes.position, nor = g.attributes.normal;
+  const r = Math.min(radius, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4), half = 0.5 / n, v = new THREE.Vector3(), nv = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i); nv.copy(v);
+    nv.x -= Math.sign(nv.x) * half; nv.y -= Math.sign(nv.y) * half; nv.z -= Math.sign(nv.z) * half; nv.normalize();
+    pos.setXYZ(i, (w / 2 - r) * Math.sign(v.x) + nv.x * r, (h / 2 - r) * Math.sign(v.y) + nv.y * r, (d / 2 - r) * Math.sign(v.z) + nv.z * r);
+    nor.setXYZ(i, nv.x, nv.y, nv.z);
+  }
+  return g;
+}
 export const box = (p, w, h, d, m, pos, rot, scale) => add(p, new THREE.BoxGeometry(w, h, d), m, pos, rot, scale);
-export const cylinder = (p, rt, rb, h, m, pos, rot, seg = 32, open = false) => add(p, new THREE.CylinderGeometry(rt, rb, h, seg, 1, open), m, pos, rot);
-export const sphere = (p, r, m, pos, scale, seg = 24) => add(p, new THREE.SphereGeometry(r, seg, Math.max(8, seg * 0.66 | 0)), m, pos, undefined, scale);
+export const roundedBox = (p, w, h, d, r, m, pos, rot, scale) => add(p, roundedBoxGeometry(w, h, d, r), m, pos, rot, scale);
+export const cylinder = (p, rt, rb, h, m, pos, rot, seg = 40, open = false) => add(p, new THREE.CylinderGeometry(rt, rb, h, seg, 1, open), m, pos, rot);
+export const sphere = (p, r, m, pos, scale, seg = 32) => add(p, new THREE.SphereGeometry(r, seg, Math.max(8, seg * 0.66 | 0)), m, pos, undefined, scale);
+export const capsule = (p, r, len, m, pos, rot, scale) => add(p, new THREE.CapsuleGeometry(r, len, 8, 20), m, pos, rot, scale);
+export const torus = (p, r, tube, m, pos, rot, arc = Math.PI * 2) => add(p, new THREE.TorusGeometry(r, tube, 16, 48, arc), m, pos, rot);
 
-export const colorAt = (stops, t) => {
-  const arr = stops.map(c => new THREE.Color(c));
-  const f = clamp(t) * (arr.length - 1), i = Math.min(arr.length - 2, Math.floor(f));
-  return arr[i].clone().lerp(arr[i + 1], f - i);
-};
+// Smooth a polyline of [radius, y] points with a spline, then revolve it (bottles, bowls, jars…).
+export function smoothProfile(points, samples = 64) {
+  const curve = new THREE.SplineCurve(points.map(([r, y]) => new THREE.Vector2(r, y)));
+  return curve.getPoints(samples).map(p => new THREE.Vector2(Math.max(0, p.x), p.y));
+}
+export function latheGeometry(profile, segments = 56, smooth = true) {
+  const pts = profile.map(p => (p.isVector2 ? p : new THREE.Vector2(p[0], p[1])));
+  const g = new THREE.LatheGeometry(smooth ? smoothProfile(pts.map(p => [p.x, p.y]), Math.max(24, pts.length * 8)) : pts, segments);
+  g.computeVertexNormals(); return g;
+}
+export const lathe = (p, profile, m, pos, rot, segments = 56, smooth = true) => add(p, latheGeometry(profile, segments, smooth), m, pos, rot);
+// Hollow thick-walled vessel from an outer profile (bottom→top). Returns a closed loop so glass shows thickness.
+export function vesselProfile(outer, wall = 0.04) {
+  const inner = outer.slice().reverse().map(([r, y]) => [Math.max(0.0005, r - wall), Math.max(y, wall)]);
+  const loop = [[0.0005, outer[0][1]], ...outer, ...inner];
+  loop.push([0.0005, Math.max(outer[0][1], wall)]);
+  return loop;
+}
 
-// Cylinder spanning two points (used for hair strands, wires, rods).
-export function between(parent, a, b, radius, material, seg = 6) {
-  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), dir = vb.clone().sub(va), len = dir.length() || 1e-4;
+export function mergeGeometries(list) {
+  let vCount = 0, iCount = 0;
+  for (const g of list) { vCount += g.attributes.position.count; iCount += g.index ? g.index.count : g.attributes.position.count; }
+  const hasColor = list.every(g => g.attributes.color), hasUV = list.every(g => g.attributes.uv);
+  const pos = new Float32Array(vCount * 3), nor = new Float32Array(vCount * 3), uv = hasUV ? new Float32Array(vCount * 2) : null, col = hasColor ? new Float32Array(vCount * 3) : null;
+  const idx = new Uint32Array(iCount); let vo = 0, io = 0;
+  for (const g of list) {
+    const n = g.attributes.position.count;
+    pos.set(g.attributes.position.array, vo * 3); nor.set(g.attributes.normal.array, vo * 3);
+    if (hasUV) uv.set(g.attributes.uv.array, vo * 2); if (hasColor) col.set(g.attributes.color.array, vo * 3);
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx[io++] = g.index.array[i] + vo; else for (let i = 0; i < n; i++) idx[io++] = vo + i;
+    vo += n;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (hasUV) out.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (hasColor) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
+
+// Cylinder spanning two points (wires, rods, strands). Mesh scale.y is set to the length.
+export function between(parent, a, b, radius, material, seg = 8) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, seg), material);
-  m.castShadow = true;
-  setBetween(m, va, vb);
+  m.castShadow = true; m.receiveShadow = true;
+  setBetween(m, new THREE.Vector3(...a), new THREE.Vector3(...b));
   parent.add(m);
   return m;
 }
 export function setBetween(mesh, va, vb) {
   const dir = new THREE.Vector3().subVectors(vb, va), len = Math.max(dir.length(), 1e-4);
   mesh.position.copy(va).addScaledVector(dir, 0.5);
-  mesh.scale.set(1, len, 1);
+  mesh.scale.set(mesh.scale.x, len, mesh.scale.z);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
 }
-export function tube(parent, points, radius, material, seg = 40, radial = 6) {
-  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, seg, radius, radial, false), material);
-  mesh.castShadow = true;
-  parent.add(mesh);
+export function tubeGeometry(points, radius, seg = 40, radial = 8) {
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), seg, radius, radial, false);
+}
+export function tube(parent, points, radius, material, seg = 40, radial = 8) {
+  const mesh = new THREE.Mesh(tubeGeometry(points, radius, seg, radial), material);
+  mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh);
   return mesh;
 }
 export function replaceGeometry(mesh, geometry) { mesh.geometry.dispose(); mesh.geometry = geometry; }
-export function tubeGeometry(points, radius, seg = 40, radial = 6) {
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), seg, radius, radial, false);
+export function coilGeometry(radius, turns, length, tubeRadius, { axis = 'x', segments = 120 } = {}) {
+  const pts = [];
+  for (let i = 0; i <= segments; i++) { const u = i / segments, a = u * turns * Math.PI * 2; pts.push(axis === 'x' ? [u * length, Math.sin(a) * radius, Math.cos(a) * radius] : [Math.sin(a) * radius, u * length, Math.cos(a) * radius]); }
+  return tubeGeometry(pts, tubeRadius, segments * 2, 8);
+}
+
+// ───────────────────────────────────────────────────────── hair
+// strands: array of polylines ([x,y,z] points). Builds one merged, tapered tube mesh with per-strand vertex colour.
+export function hairGeometry(strands, { radius = 0.012, radial = 3, taper = 0.65, shade = 0.14, seed = 7, shades = null } = {}) {
+  const r = rng(seed), rings = radial;
+  let vc = 0, ic = 0;
+  for (const s of strands) { vc += s.length * rings; ic += (s.length - 1) * rings * 6; }
+  const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), col = new Float32Array(vc * 3), uv = new Float32Array(vc * 2), idx = new Uint32Array(ic);
+  let vo = 0, io = 0;
+  const t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(1, 0, 0);
+  strands.forEach((pts, si) => {
+    const tone = shades ? shades[si] : 1 - shade + r() * shade * 2, rad = radius * (0.75 + r() * 0.5);
+    for (let k = 0; k < pts.length; k++) {
+      const p0 = pts[Math.max(0, k - 1)], p1 = pts[Math.min(pts.length - 1, k + 1)];
+      t.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]).normalize();
+      a.crossVectors(t, Math.abs(t.y) > 0.95 ? side : up).normalize(); b.crossVectors(t, a).normalize();
+      const u = k / (pts.length - 1), rr = rad * (1 - taper * u * u);
+      for (let j = 0; j < rings; j++) {
+        const ang = (j / rings) * Math.PI * 2, cx = Math.cos(ang), sx = Math.sin(ang);
+        const nx = a.x * cx + b.x * sx, ny = a.y * cx + b.y * sx, nz = a.z * cx + b.z * sx;
+        p.set(pts[k][0] + nx * rr, pts[k][1] + ny * rr, pts[k][2] + nz * rr);
+        pos.set([p.x, p.y, p.z], vo * 3); nor.set([nx, ny, nz], vo * 3); col.set([tone, tone, tone], vo * 3); uv.set([u, j / rings], vo * 2); vo++;
+      }
+    }
+    const base = vo - pts.length * rings;
+    for (let k = 0; k < pts.length - 1; k++) for (let j = 0; j < rings; j++) {
+      const i0 = base + k * rings + j, i1 = base + k * rings + (j + 1) % rings, i2 = i0 + rings, i3 = i1 + rings;
+      idx.set([i0, i2, i1, i1, i2, i3], io); io += 6;
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+// A lock of hair: `count` fine strands following `path` (root→tip) with spread and wave.
+export function hairLockStrands(path, { count = 40, spreadRoot = 0.04, spreadTip = 0.09, wave = 0.02, seed = 3, lengthJitter = 0.0 } = {}) {
+  const r = rng(seed), strands = [], v = new THREE.Vector3();
+  const pts = path.map(p => new THREE.Vector3(...p));
+  const frame = [];
+  for (let k = 0; k < pts.length; k++) {
+    const t = new THREE.Vector3().subVectors(pts[Math.min(pts.length - 1, k + 1)], pts[Math.max(0, k - 1)]).normalize();
+    const a = new THREE.Vector3().crossVectors(t, Math.abs(t.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), b = new THREE.Vector3().crossVectors(t, a).normalize();
+    frame.push([a, b]);
+  }
+  for (let i = 0; i < count; i++) {
+    const ang = r() * Math.PI * 2, rad = Math.sqrt(r()), ph = r() * 6.28, amp = wave * (0.4 + r());
+    const cut = lengthJitter ? Math.max(3, Math.round(pts.length * (1 - r() * lengthJitter))) : pts.length;
+    const s = [];
+    for (let k = 0; k < cut; k++) {
+      const u = k / (pts.length - 1), spread = lerp(spreadRoot, spreadTip, u) * rad;
+      const [a, b] = frame[k], w = Math.sin(u * 9 + ph) * amp * u;
+      v.copy(pts[k]).addScaledVector(a, Math.cos(ang) * spread + w).addScaledVector(b, Math.sin(ang) * spread + w * 0.6);
+      s.push([v.x, v.y, v.z]);
+    }
+    strands.push(s);
+  }
+  return strands;
+}
+export function hairLockMesh(path, opts = {}, material = hairMat(), strandOpts = {}) {
+  const mesh = new THREE.Mesh(hairGeometry(hairLockStrands(path, opts), { radius: 0.011, ...strandOpts }), material);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  return mesh;
+}
+
+// ───────────────────────────────────────────────────────── sculpted head (face points to +z)
+export const HEAD_RADII = [0.92, 1.12, 1.0];
+function gauss(x, y, z, cx, cy, cz, sx, sy, sz, amp) { return amp * Math.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2 + ((z - cz) / sz) ** 2)); }
+function sculptHeadGeometry() {
+  const g = new THREE.SphereGeometry(1, 128, 96), pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i); let { x, y, z } = v; const ax = Math.abs(x);
+    let d = 0, lip = 0, dark = 0, blush = 0;
+    if (z > 0) {
+      d += gauss(ax, y, z, 0, -0.14, 1.0, 0.17, 0.2, 0.2, 0.21);                   // nose tip
+      d += gauss(ax, y, z, 0, 0.06, 0.98, 0.085, 0.22, 0.2, 0.1);                  // nose bridge
+      d += gauss(ax, y, z, 0.13, -0.16, 0.96, 0.09, 0.08, 0.12, 0.07);             // nostril wings
+      dark += gauss(ax, y, z, 0.07, -0.2, 0.99, 0.045, 0.035, 0.1, 0.8);           // nostrils
+      d += gauss(ax, y, z, 0.3, 0.34, 0.9, 0.3, 0.075, 0.3, 0.05);                 // brow ridge
+      const socket = gauss(ax, y, z, 0.34, 0.2, 0.92, 0.15, 0.085, 0.2, 1); d -= socket * 0.075; dark += socket * 0.1;
+      d += gauss(ax, y, z, 0.55, -0.05, 0.8, 0.22, 0.2, 0.3, 0.05);                // cheekbones
+      blush += gauss(ax, y, z, 0.5, -0.2, 0.84, 0.2, 0.15, 0.3, 1);
+      d -= gauss(ax, y, z, 0.45, -0.4, 0.82, 0.2, 0.15, 0.3, 0.03);                // cheek hollow
+      d -= gauss(ax, y, z, 0, -0.505, 0.9, 0.22, 0.028, 0.25, 0.035);              // mouth line
+      const up = gauss(ax, y, z, 0, -0.455, 0.93, 0.15, 0.04, 0.2, 1), lo = gauss(ax, y, z, 0, -0.575, 0.92, 0.14, 0.05, 0.2, 1);
+      d += up * 0.035 + lo * 0.045; lip += up + lo; dark += gauss(ax, y, z, 0, -0.505, 0.9, 0.2, 0.012, 0.25, 0.5);
+      d += gauss(ax, y, z, 0, -0.82, 0.75, 0.2, 0.2, 0.3, 0.085);                  // chin
+      d += gauss(ax, y, z, 0, 0.58, 0.85, 0.5, 0.3, 0.4, 0.03);                    // forehead
+      d -= gauss(ax, y, z, 0, -0.36, 0.95, 0.12, 0.03, 0.2, 0.02);                 // nose-lip groove
+    }
+    const taper = smoothstep((-y - 0.05) / 0.9);                                   // jaw narrows toward the chin
+    x *= 1 - 0.3 * taper; z *= 1 - 0.1 * taper * (z < 0 ? 1 : 0.4);
+    const k = 1 + d;
+    pos.setXYZ(i, x * k * HEAD_RADII[0], y * k * HEAD_RADII[1], z * k * HEAD_RADII[2]);
+    const lipC = clamp(lip, 0, 1), dk = clamp(dark, 0, 1), bl = clamp(blush, 0, 1) * 0.12;
+    col[i * 3] = (1 - dk * 0.2) * (1 - lipC * 0.1);
+    col[i * 3 + 1] = (1 - dk * 0.28 - bl) * (1 - lipC * 0.5);
+    col[i * 3 + 2] = (1 - dk * 0.28 - bl * 0.8) * (1 - lipC * 0.45);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function irisTexture() {
+  return cached('iris', () => canvasTexture(256, 256, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 126); g.addColorStop(0, '#0a0706'); g.addColorStop(0.22, '#120c08'); g.addColorStop(0.24, '#6b4423'); g.addColorStop(0.6, '#8a5a2c'); g.addColorStop(0.9, '#3a2412'); g.addColorStop(1, '#1b110a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); const r = rng(9);
+    for (let i = 0; i < 160; i++) { const a = r() * 6.28; ctx.strokeStyle = `rgba(${r() > 0.5 ? '200,150,80' : '40,22,10'},${0.1 + r() * 0.25})`; ctx.lineWidth = 1 + r() * 2; ctx.beginPath(); ctx.moveTo(128 + Math.cos(a) * 34, 128 + Math.sin(a) * 34); ctx.lineTo(128 + Math.cos(a) * (70 + r() * 50), 128 + Math.sin(a) * (70 + r() * 50)); ctx.stroke(); }
+  }, {}));
+}
+export function makeEye(radius = 0.125) {
+  const g = new THREE.Group();
+  const white = mat(0xf4f1ec, { rough: 0.35, clearcoat: 0.6, ccRough: 0.1, bumpMap: noiseTexture({ size: 128, seed: 4, octaves: 3 }), bumpScale: 0.2 });
+  sphere(g, radius, white, [0, 0, 0], undefined, 32);
+  const irisMesh = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.52, 40), mat(0xffffff, { rough: 0.35, map: irisTexture() }));
+  irisMesh.position.z = radius * 0.9; g.add(irisMesh);
+  const cornea = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.01, 32, 20, 0, Math.PI * 2, 0, 0.9), glass({ opacity: 0.1, rough: 0, envI: 3 }));
+  cornea.rotation.x = Math.PI / 2; g.add(cornea);
+  return g;
+}
+const browStrands = (side, seed) => { const r = rng(seed), out = []; for (let i = 0; i < 130; i++) { const u = r(), x = side * (0.17 + u * 0.36), y = 0.34 + Math.sin(u * 2.4) * 0.07 + (r() - 0.5) * 0.045 - u * 0.05, z = 0.87 + 0.02 - u * 0.13; const a = [x, y * 1.12, z + 0.012]; out.push([a, [a[0] + side * 0.04 * (1 - u * 0.4), a[1] + 0.01 + r() * 0.012 - u * 0.012, a[2] + 0.015], [a[0] + side * 0.07, a[1] + 0.012 - u * 0.02, a[2] + 0.02]]); } return out; };
+
+// Scalp hair that lies over the head, then falls under gravity. length in head units (≈ 1 unit = 9 cm).
+export function makeScalpHair({ color = 0x4a2f1c, length = 0.5, count = 2400, gravity = 0.05, seed = 5, wet = 0, part = 0.18, radius = 0.011, curl = 0 } = {}) {
+  const r = rng(seed), strands = [], [A, B, C] = HEAD_RADII, steps = Math.max(5, Math.round(6 + length * 6));
+  const n = new THREE.Vector3(), p = new THREE.Vector3(), d = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+  for (let i = 0; i < count; i++) {
+    const phi = r() * Math.PI * 2 - Math.PI, hair = 1.05 + (1 - Math.cos(phi)) / 2 * 1.0 + (r() - 0.5) * 0.06;
+    const theta = Math.acos(1 - r() * (1 - Math.cos(hair)));
+    const sx = Math.sin(theta) * Math.sin(phi), cy = Math.cos(theta), sz = Math.sin(theta) * Math.cos(phi);
+    if (cy > 0.55 && Math.abs(sx * A - part) < 0.03 && sz > 0) continue;
+    p.set(sx * A * 1.02, cy * B * 1.02, sz * C * 1.02);
+    n.set(p.x / (A * A), p.y / (B * B), p.z / (C * C)).normalize();
+    d.copy(n).multiplyScalar(0.55).add(new THREE.Vector3(0, -0.45, 0)).normalize();
+    const seg = length * (0.85 + r() * 0.3) / steps, pts = [[p.x, p.y, p.z]], ph = r() * 6.28;
+    for (let k = 1; k <= steps; k++) {
+      d.lerp(down, (0.12 + k / steps) * (0.35 + gravity * 3)).normalize();
+      if (curl) { d.x += Math.sin(k * 1.3 + ph) * curl; d.z += Math.cos(k * 1.3 + ph) * curl; d.normalize(); }
+      p.addScaledVector(d, seg);
+      const f = (p.x / A) ** 2 + (p.y / B) ** 2 + (p.z / C) ** 2;
+      if (f < 1.07) { const s = Math.sqrt(1.07 / f); p.x *= s; p.y *= s; p.z *= s; }
+      if (p.y < -0.9) { const rad = Math.hypot(p.x, p.z + 0.05); if (rad < 0.56) { const s = 0.56 / Math.max(rad, 1e-3); p.x *= s; p.z = (p.z + 0.05) * s - 0.05; } }
+      pts.push([p.x, p.y, p.z]);
+    }
+    strands.push(pts);
+  }
+  const geo = hairGeometry(strands, { radius, radial: 3, taper: 0.7, shade: 0.16, seed });
+  const m = new THREE.Mesh(geo, hairMat(color, { rough: lerp(0.35, 0.12, wet), clearcoat: lerp(0.35, 0.9, wet) }));
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+export function makeHead({ skin = 0xe8b99a, hair = null, eyes = true, brows = true, neck = true, browColor = 0x2a1a10 } = {}) {
+  const g = new THREE.Group();
+  const skinMaterial = skinMat(skin, { vertexColors: true });
+  const head = new THREE.Mesh(sculptHeadGeometry(), skinMaterial); head.castShadow = true; head.receiveShadow = true; g.add(head);
+  const plain = skinMat(skin);
+  for (const s of [-1, 1]) {                                    // ears
+    const ear = new THREE.Group(); ear.position.set(s * 0.9, -0.05, -0.02); ear.rotation.y = s * 0.35; g.add(ear);
+    sphere(ear, 0.13, plain, [0, 0, 0], [0.28, 1.0, 0.75], 20);
+    add(ear, new THREE.TorusGeometry(0.17, 0.035, 10, 24, Math.PI * 1.6), plain, [0.01 * s, 0.02, 0], [0, 0, 0.6], [0.55, 1.05, 0.7]);
+  }
+  if (eyes) for (const s of [-1, 1]) {
+    const eye = makeEye(0.125); eye.position.set(s * 0.34 * HEAD_RADII[0], 0.22 * HEAD_RADII[1], 0.8); eye.rotation.y = s * 0.06; g.add(eye);
+    const upper = new THREE.Mesh(new THREE.SphereGeometry(0.139, 28, 14, 0, Math.PI * 2, 0, 1.15), plain); upper.rotation.x = -0.35; upper.position.copy(eye.position); upper.castShadow = true; g.add(upper);
+    const lower = new THREE.Mesh(new THREE.SphereGeometry(0.136, 28, 12, 0, Math.PI * 2, 2.3, 0.84), plain); lower.rotation.x = -0.1; lower.position.copy(eye.position); g.add(lower);
+  }
+  if (brows) for (const s of [-1, 1]) g.add(new THREE.Mesh(hairGeometry(browStrands(s, 3 + s), { radius: 0.006, radial: 3, taper: 0.4, seed: 4 }), hairMat(browColor)));
+  if (neck) lathe(g, [[0.5, -0.95], [0.46, -1.35], [0.45, -1.8], [0.5, -2.05]], plain, [0, 0, -0.06], undefined, 40);
+  let hairMesh = null;
+  if (hair) { hairMesh = makeScalpHair(hair); g.add(hairMesh); }
+  return { group: g, skinMat: skinMaterial, linkedSkin: plain, head, hair: hairMesh,
+    setSkin(color) { skinMaterial.color.set(color); plain.color.set(color); },
+    tint(color) { skinMaterial.color.copy(color); plain.color.copy(color); } };
+}
+
+// ───────────────────────────────────────────────────────── hand (palm along x, fingers along +z)
+export function makeHand({ skin = 0xe3b090 } = {}) {
+  const g = new THREE.Group(), m = skinMat(skin);
+  roundedBox(g, 0.95, 0.2, 0.85, 0.09, m, [0, 0, 0]);
+  const fingers = [];
+  [[-0.34, 0.5], [-0.12, 0.58], [0.1, 0.55], [0.31, 0.46]].forEach(([x, len]) => {
+    const root = new THREE.Group(); root.position.set(x, 0, 0.4); g.add(root);
+    const seg = [len * 0.4, len * 0.33, len * 0.27], joints = []; let parent = root;
+    seg.forEach((l, i) => {
+      const j = new THREE.Group(); parent.add(j); if (i) j.position.z = seg[i - 1];
+      add(j, new THREE.CapsuleGeometry(0.068 - i * 0.006, l - 0.1, 6, 12), m, [0, 0, l / 2], [Math.PI / 2, 0, 0]);
+      sphere(j, 0.07 - i * 0.006, m, [0, 0, 0], undefined, 12); joints.push(j); parent = j;
+    });
+    fingers.push(joints);
+  });
+  const thumb = new THREE.Group(); thumb.position.set(0.5, 0, 0.1); thumb.rotation.y = -0.7; g.add(thumb);
+  add(thumb, new THREE.CapsuleGeometry(0.078, 0.2, 6, 12), m, [0, 0, 0.16], [Math.PI / 2, 0, 0]); add(thumb, new THREE.CapsuleGeometry(0.07, 0.14, 6, 12), m, [0, 0, 0.42], [Math.PI / 2, 0, 0]);
+  g.userData.setCurl = c => fingers.forEach(f => f.forEach((j, i) => { j.rotation.x = c * (0.35 + i * 0.25); }));
+  g.userData.setCurl(0.15);
+  return g;
+}
+
+// ───────────────────────────────────────────────────────── props
+export function makeBench(group, { w = 9, d = 4.2, light = '#d9bd98', dark = '#a9815a' } = {}) {
+  const top = roundedBox(group, w, 0.3, d, 0.06, woodMat(0xffffff, { light, dark, repeat: [Math.max(1, w / 5), 1] }), [0, -0.15, 0]);
+  top.castShadow = false;
+  return top;
+}
+export function makeTowel(group, w, h, d, color = 0xf4efe6, pos = [0, 0, 0], rot = [0, 0, 0]) { return roundedBox(group, w, h, d, Math.min(0.08, h / 2.2), fabric(color, { repeat: [Math.max(2, w * 1.5), Math.max(2, d * 1.5)] }), pos, rot); }
+export function makeBottle(group, { r = 0.4, h = 1.2, neckR = 0.16, neckH = 0.25, pos = [0, 0, 0], body = glass(), cap = plastic(0x2a2320), liquidColor = null, fill = 0.7, label = null, labelColor = '#ffffff' } = {}) {
+  const outer = [[0.001, 0], [r * 0.9, 0.01], [r, 0.08], [r, h - 0.35 * h], [r * 0.9, h - 0.18 * h], [neckR * 1.15, h - 0.05 * h - neckH * 0.2], [neckR, h - neckH * 0.4], [neckR, h]];
+  const root = new THREE.Group(); root.position.set(...pos); group.add(root);
+  lathe(root, vesselProfile(outer, 0.03), body, [0, 0, 0], undefined, 48);
+  let liq = null;
+  if (liquidColor !== null) { const fh = (h - 0.4 * h) * fill; liq = lathe(root, [[0.001, 0.04], [r - 0.04, 0.05], [r - 0.04, 0.05 + fh], [0.001, 0.05 + fh]], liquid(liquidColor), [0, 0, 0], undefined, 40, false); }
+  if (cap) cylinder(root, neckR * 1.25, neckR * 1.25, 0.2, cap, [0, h + 0.07, 0], undefined, 32);
+  if (label) { const lab = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.005, r * 1.005, h * 0.36, 40, 1, true, -1.2, 2.4), new THREE.MeshStandardMaterial({ map: labelTexture(label, { bg: labelColor }), roughness: 0.5, side: THREE.DoubleSide })); lab.position.y = h * 0.4; root.add(lab); }
+  return { group: root, liquid: liq };
 }
 
 // Billboard text label whose text can change.
-export function makeLabel(text, { width = 2.2, font = 'bold 44px system-ui, sans-serif', color = '#2a2320', bg = 'rgba(255,255,255,.92)', border = '#d9cdbf' } = {}) {
+export function makeLabel(text, { width = 2.2, font = 'bold 44px system-ui, sans-serif', color = '#2a2320', bg = 'rgba(255,255,255,.94)', border = '#d9cdbf' } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = 128;
   const ctx = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, toneMapped: false }));
   sprite.scale.set(width, width / 4, 1);
   sprite.renderOrder = 20;
   let last = null;
@@ -94,13 +458,15 @@ export function makeGauge({ radius = 0.8, ticks = 10, color = '#fff8ef' } = {}) 
     c.beginPath(); c.moveTo(128 + Math.cos(a) * r1, 128 - Math.sin(a) * r1); c.lineTo(128 + Math.cos(a) * r2, 128 - Math.sin(a) * r2); c.stroke();
   }
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-  const face = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), new THREE.MeshBasicMaterial({ map: texture }));
+  const face = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
   face.position.z = 0.061;
   g.add(face);
-  cylinder(g, radius + 0.06, radius + 0.06, 0.12, mat(0x3a3330, { metal: 0.4, rough: 0.35 }), [0, 0, 0], [Math.PI / 2, 0, 0], 48);
+  cylinder(g, radius + 0.06, radius + 0.06, 0.12, metalMat(0x4a4a4e, { rough: 0.3 }), [0, 0, 0], [Math.PI / 2, 0, 0], 48);
+  torus(g, radius + 0.045, 0.03, chrome(), [0, 0, 0.07]);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(radius, 40), glass({ opacity: 0.1, envI: 3 })); lens.position.z = 0.13; g.add(lens);
   const needlePivot = new THREE.Group(); needlePivot.position.z = 0.1; g.add(needlePivot);
-  const needle = box(needlePivot, 0.04, radius * 0.82, 0.02, mat(0xb3261e), [0, radius * 0.38, 0]);
-  sphere(needlePivot, 0.07, mat(0x2a2320), [0, 0, 0.0]);
+  box(needlePivot, 0.04, radius * 0.82, 0.015, mat(0xb3261e, { rough: 0.3 }), [0, radius * 0.38, 0]);
+  sphere(needlePivot, 0.07, chrome(), [0, 0, 0.0]);
   g.userData.set = v => { needlePivot.rotation.z = (135 - 270 * clamp(v)) * Math.PI / 180; };
   g.userData.set(0);
   return g;
@@ -108,9 +474,11 @@ export function makeGauge({ radius = 0.8, ticks = 10, color = '#fff8ef' } = {}) 
 
 export function makeThermometer({ height = 2.4, color = 0xd83a2e } = {}) {
   const g = new THREE.Group();
-  box(g, 0.34, height + 0.3, 0.14, mat(0xf8f2e8, { rough: 0.5 }), [0, height / 2, 0]);
-  const bulb = sphere(g, 0.2, mat(color, { emissive: color, ei: 0.25 }), [0, 0, 0.09], undefined, 16);
-  const fill = box(g, 0.1, 1, 0.1, mat(color, { emissive: color, ei: 0.25 }), [0, 0, 0.09]);
+  roundedBox(g, 0.34, height + 0.3, 0.14, 0.05, plastic(0xf8f2e8, { rough: 0.45 }), [0, height / 2, 0]);
+  const bulb = sphere(g, 0.2, mat(color, { emissive: color, ei: 0.25, rough: 0.12, clearcoat: 1 }), [0, 0, 0.09], undefined, 24);
+  const fill = box(g, 0.1, 1, 0.1, mat(color, { emissive: color, ei: 0.25, rough: 0.12, clearcoat: 1 }), [0, 0, 0.09]);
+  box(g, 0.14, height, 0.03, glass({ opacity: 0.25 }), [0, height / 2, 0.15]);
+  for (let i = 0; i <= 10; i++) box(g, i % 5 === 0 ? 0.12 : 0.07, 0.012, 0.02, mat(0x2a2320), [-0.11, 0.1 + (height - 0.2) * i / 10, 0.14]);
   g.userData.set = v => { const h = Math.max(0.02, height * clamp(v)); fill.scale.y = h; fill.position.y = h / 2; };
   g.userData.bulb = bulb;
   g.userData.set(0.3);
@@ -120,13 +488,13 @@ export function makeThermometer({ height = 2.4, color = 0xd83a2e } = {}) {
 // 3D line chart with axes. setPoints([[xNorm, yNorm]…]) uses 0..1 coordinates.
 export function makePlot({ width = 3.2, height = 1.8, color = 0xa8402b, maxPoints = 200 } = {}) {
   const g = new THREE.Group();
-  box(g, width + 0.2, height + 0.2, 0.05, mat(0xfffaf3, { rough: 0.9 }), [width / 2, height / 2, -0.04]);
+  roundedBox(g, width + 0.3, height + 0.3, 0.07, 0.03, plastic(0xfffaf3, { rough: 0.7, clearcoat: 0.2 }), [width / 2, height / 2, -0.05]);
   box(g, width, 0.025, 0.03, mat(0x2a2320), [width / 2, 0, 0]);
   box(g, 0.025, height, 0.03, mat(0x2a2320), [0, height / 2, 0]);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxPoints * 3), 3));
   geometry.setDrawRange(0, 0);
-  const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color }));
+  const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color, toneMapped: false }));
   line.frustumCulled = false;
   g.add(line);
   const extras = new THREE.Group(); g.add(extras);
@@ -139,26 +507,10 @@ export function makePlot({ width = 3.2, height = 1.8, color = 0xa8402b, maxPoint
   return g;
 }
 
-// Procedural head used for hair and make-up scenes. Face points to +z.
-export function makeHead({ skin = 0xe8b99a } = {}) {
-  const g = new THREE.Group();
-  const skinMat = mat(skin, { rough: 0.7 });
-  const head = sphere(g, 1, skinMat, [0, 0, 0], [0.92, 1.12, 1.0], 40);
-  sphere(g, 0.17, skinMat, [0, -0.12, 1.0], [0.8, 1, 1.1], 16);                       // nose
-  sphere(g, 0.16, skinMat, [-0.92, -0.02, 0.0], [0.4, 1, 0.8], 12);                   // ears
-  sphere(g, 0.16, skinMat, [0.92, -0.02, 0.0], [0.4, 1, 0.8], 12);
-  cylinder(g, 0.42, 0.5, 1.0, skinMat, [0, -1.25, -0.05], undefined, 24);
-  const dark = mat(0x2a2320, { rough: 0.4 });
-  sphere(g, 0.075, dark, [-0.33, 0.12, 0.88], [1, 0.7, 0.5], 12);
-  sphere(g, 0.075, dark, [0.33, 0.12, 0.88], [1, 0.7, 0.5], 12);
-  box(g, 0.32, 0.045, 0.06, mat(0xb06a5a), [0, -0.52, 0.9]);
-  return { group: g, skinMat, head };
-}
-
 export function disposeTree(root) {
   root.traverse(o => {
     if (o.geometry) o.geometry.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-    for (const m of mats) { for (const k of ['map', 'emissiveMap']) m[k]?.dispose?.(); m.dispose(); }
+    for (const m of mats) m.dispose();   // textures are cached and shared, so they are not disposed here
   });
 }

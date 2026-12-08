@@ -1,11 +1,12 @@
 import { THREE, disposeTree, clamp } from './scene-kit.js';
 import * as hair from './scene-hair.js';
-import * as beauty from './scene-beauty.js';
+import * as beautyA from './scene-beauty-a.js';
+import * as beautyB from './scene-beauty-b.js';
 
 const BUILDERS = {
   consult: hair.buildConsult, shampoo: hair.buildShampoo, cut: hair.buildCut, style: hair.buildStyle, colour: hair.buildColour, lighten: hair.buildLighten, perm: hair.buildPerm,
-  facial: beauty.buildFacial, wax: beauty.buildWax, tint: beauty.buildTint, nails: beauty.buildNails, makeup: beauty.buildMakeup, hygiene: beauty.buildHygiene,
-  massage: beauty.buildMassage, galvanic: beauty.buildGalvanic, faradic: beauty.buildFaradic, vacuum: beauty.buildVacuum, aroma: beauty.buildAroma, stone: beauty.buildStone,
+  facial: beautyA.buildFacial, wax: beautyA.buildWax, tint: beautyA.buildTint, nails: beautyA.buildNails, makeup: beautyA.buildMakeup, hygiene: beautyA.buildHygiene,
+  massage: beautyB.buildMassage, galvanic: beautyB.buildGalvanic, faradic: beautyB.buildFaradic, vacuum: beautyB.buildVacuum, aroma: beautyB.buildAroma, stone: beautyB.buildStone,
 };
 const VIEWS = {
   shampoo: { target: [0, 2.3, 0], dist: 11.5 }, cut: { target: [0.4, 2.4, 0], dist: 11 }, style: { target: [0, 2.4, 0], dist: 11 }, makeup: { target: [0, 2.5, 0], dist: 12.5 },
@@ -14,22 +15,52 @@ const VIEWS = {
 };
 const STEP_TARGET = [0, 0.45, 1, 1];
 
+
+// Soft studio gradient used as the scene background.
+function backdropTexture() {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 512; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#f8f2ea'); g.addColorStop(0.55, '#ece1d4'); g.addColorStop(1, '#d9cbbb');
+  x.fillStyle = g; x.fillRect(0, 0, 4, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// Procedural photo-studio lighting (softboxes in a neutral room) baked to an environment map for PBR reflections.
+function studioEnvironment(renderer) {
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.BoxGeometry(34, 18, 34), new THREE.MeshBasicMaterial({ color: 0x8a7f74, side: THREE.BackSide })));
+  const panel = (w, h, pos, intensity, color = 0xffffff) => {
+    const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }); m.color.multiplyScalar(intensity);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(...pos); p.lookAt(0, 0, 0); env.add(p);
+  };
+  panel(16, 9, [0, 8.5, 1], 6);                    // overhead softbox
+  panel(9, 7, [9, 5, 10], 8);                      // key
+  panel(8, 6, [-11, 3, 7], 3, 0xffe3c8);           // warm fill
+  panel(14, 4, [0, 5, -13], 5, 0xdce8ff);          // cool rim
+  panel(22, 22, [0, -8.4, 0], 1.2, 0xf3e6d6);      // floor bounce
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const target = pmrem.fromScene(env, 0.03);
+  pmrem.dispose();
+  return target.texture;
+}
+
 export function createStage(canvas) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (error) { return null; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf4ece3);
+  scene.background = backdropTexture();
+  scene.environment = studioEnvironment(renderer); scene.environmentIntensity = 0.9;
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-  scene.add(new THREE.HemisphereLight(0xfff6ec, 0xcdbfae, 1.05));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(5, 9, 7); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 }); sun.shadow.bias = -0.0004;
+  scene.add(new THREE.HemisphereLight(0xfff3e6, 0xb9a995, 0.35));
+  const sun = new THREE.DirectionalLight(0xfff2e2, 2.6); sun.position.set(5, 9, 7); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xffe8d6, 0.55); fill.position.set(-6, 4, 3); scene.add(fill);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ color: 0xe8ddd0, roughness: 0.95 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.32; floor.receiveShadow = true; scene.add(floor);
+  const fill = new THREE.DirectionalLight(0xdfe9ff, 0.5); fill.position.set(-6, 4, 3); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffe0c4, 0.9); rim.position.set(-3, 5, -8); scene.add(rim);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.2 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.31; floor.receiveShadow = true; scene.add(floor);
 
   let current = null, sceneId = null, view = { yaw: 0, pitch: 0.2, dist: 10, target: new THREE.Vector3(0, 1.9, 0) };
   let desired = { yaw: 0, pitch: 0.2 }, defaults = { ...view };
