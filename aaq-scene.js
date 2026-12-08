@@ -1,5 +1,7 @@
+import { buildAMT130Scene } from './aaq-amt130-scene.js?v=20261027-1';
+import { buildVectorScene } from './aaq-vector-scene.js?v=20261031-1';
 import * as THREE from './vendor/three.module.js?v=20260823-1';
-import { calculateAAQResult } from './aaq-models.js?v=20260928-2';
+import { calculateAAQResult } from './aaq-models.js?v=20261031-1';
 import { createMainsLead } from './mains-leads.js?v=20260908-4';
 import { buildMeselsonScene } from './aaq-meselson-scene.js?v=20260928-2';
 
@@ -147,6 +149,8 @@ export class AAQScene {
   }
   switchPractical(practical) {
     disposeTree(this.root); this.root.clear(); this.updates = []; this.lastScreen = -1; this.lastState = ''; this.key = `${practical.id}:${practical.scene}`;
+    if (practical.scene === 'amt130vector') { buildVectorScene(this); return; }
+    if (practical.scene === 'amt130') { buildAMT130Scene(this); return; }
     if (practical.scene === 'meselson') { buildMeselsonScene(this); return; }
     const builders = { microscopy: 'microscopy', dna: 'dna', gel: 'gel', colorimeter: 'colorimeter', centrifuge: 'centrifuge', respirometer: 'respirometer', enzyme: 'enzyme', foodtest: 'foodtest', spirometer: 'spirometer', pulse: 'pulse', reflex: 'reflex', antimicrobial: 'antimicrobial' };
     this[builders[practical.scene] || 'microscopy'](practical);
@@ -155,7 +159,11 @@ export class AAQScene {
     if (!this.available || this.contextLost || !practical) return;
     if (this.key !== `${practical.id}:${practical.scene}`) this.switchPractical(practical);
     const t = this.reducedMotion ? 0 : (Number(time) || 0) / 1000, s = { stage: 0, progress: 0, parameter: practical.parameter?.value ?? 0, ...state };
-    s.output = calculateAAQResult(practical, s.parameter, s.trialIndex || 0);
+    if (practical.scene === 'amt130') {
+      const key = `${s.parameter}:${s.trialIndex || 0}`;
+      if (this.amtOutputKey !== key) { this.amtOutputKey = key; this.amtOutput = calculateAAQResult(practical, s.parameter, s.trialIndex || 0); }
+      s.output = this.amtOutput;
+    } else s.output = calculateAAQResult(practical, s.parameter, s.trialIndex || 0);
     const screenFrame = Math.floor((Number(time) || 0) / 70), signature = `${s.stage}:${s.parameter}:${s.result?.value ?? ''}:${Boolean(s.running)}:${Math.round(s.progress * 100)}`, redraw = signature !== this.lastState || (s.running && screenFrame !== this.lastScreen);
     this.lastState = signature;
     this.updates.forEach(update => update(s, t, redraw)); this.lastScreen = screenFrame; this.renderer.render(this.scene, this.camera);

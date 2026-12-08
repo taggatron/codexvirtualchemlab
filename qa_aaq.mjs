@@ -6,7 +6,7 @@ import { calculateAAQResult } from './aaq-models.js';
 
 // Standalone regression run:
 // node --experimental-loader ./qa_playwright_loader.mjs qa_aaq.mjs
-const out = 'output/playwright/aaq';
+const out = process.env.QA_OUTPUT || 'output/playwright/aaq';
 const navigationOnly = process.argv.includes('--navigation');
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({
@@ -25,6 +25,14 @@ const screenshot = async name => {
   report.screenshots.push(path);
 };
 const setParameter = async value => {
+  if ((await state()).selected === 'aaq-amt130-vector') {
+    await page.locator('#vector-batch').selectOption(String(value));
+    assert.equal((await state()).parameter, Number(value)); return;
+  }
+  if ((await state()).selected === 'aaq-amt130') {
+    await page.locator('#amt-scenario').selectOption(String(value));
+    assert.equal((await state()).parameter, Number(value)); return;
+  }
   await page.locator('#aaq-parameter').evaluate((element, nextValue) => {
     element.value = String(nextValue);
     element.dispatchEvent(new Event('input', { bubbles: true }));
@@ -34,20 +42,30 @@ const setParameter = async value => {
 };
 const runTrial = async () => {
   const prior = await state();
+  if (prior.selected === 'aaq-amt130') { await page.locator('#amt-consent').check(); await page.locator('#amt-review').check(); }
+  if (prior.selected === 'aaq-amt130-vector') {
+    await page.locator('#vector-cargo').selectOption('dna');
+    await page.locator('#vector-capsid').selectOption('aav5');
+    await page.locator('#vector-check-design').click();
+  }
   let actions = 0;
   for (; actions < 6 && !(await state()).completed; actions++) {
     const before = await state();
+    if (before.selected === 'aaq-amt130-vector' && before.stage === 4) {
+      await page.locator('#vector-decision').selectOption(before.parameter === 0 ? 'continue' : 'hold');
+      await page.locator('#vector-check-decision').click();
+    }
     const button = page.locator('#aaq-primary');
     assert.equal(await button.isEnabled(), true, `Stage ${actions + 1} can start`);
     console.log(`${before.selected}: action ${actions + 1}`);
     await button.click();
-    await page.evaluate(milliseconds => window.advanceTime(milliseconds), before.selected === 'aaq-meselson-stahl' ? 20000 : 8000);
+    await page.evaluate(milliseconds => window.advanceTime(milliseconds), ['aaq-meselson-stahl', 'aaq-amt130', 'aaq-amt130-vector'].includes(before.selected) ? 20000 : 8000);
     const after = await state();
     assert.equal(after.running, false, `Stage ${actions + 1} finishes`);
     assert.ok(after.stage !== before.stage || after.completed, `Stage ${actions + 1} advances`);
   }
   const finished = await state();
-  assert.equal(actions, 4, `${finished.selected} has four guided actions`);
+  assert.equal(actions, finished.practical.steps.length, `${finished.selected} completes every guided action`);
   assert.equal(finished.completed, true, 'Trial completes');
   assert.ok(finished.result && Number.isFinite(finished.result.value), 'Trial produces a finite reading');
   assert.equal(finished.results.length, prior.results.length + 1, 'One result row is added');
@@ -170,7 +188,7 @@ try {
     assert.equal(initial.selected, id);
     assert.equal(initial.completed, false);
     assert.equal(initial.results.length, 0);
-    const bounds = await page.locator('#aaq-parameter').evaluate(element => ({ min: Number(element.min), max: Number(element.max), step: Number(element.step) }));
+    const bounds = ['aaq-amt130', 'aaq-amt130-vector'].includes(id) ? { min: 0, max: 2, step: 1 } : await page.locator('#aaq-parameter').evaluate(element => ({ min: Number(element.min), max: Number(element.max), step: Number(element.step) }));
     assert.ok(Number.isFinite(bounds.min) && Number.isFinite(bounds.max) && bounds.max > bounds.min, `${id} has valid parameter bounds`);
     await setParameter(bounds.min);
     const low = await runTrial();
@@ -208,7 +226,7 @@ try {
     console.log(`Passed ${id}: both trials, results and assessment.`);
   }
   report.checks.push(`All ${ids.length} assessment questions, wrong/right feedback, mode toggles and conclusion notes work.`);
-  report.checks.push(`${ids.length} four-stage practicals complete at both parameter endpoints with finite readings and persistent repeat rows.`);
+  report.checks.push(`${ids.length} guided practicals complete at both parameter endpoints with finite readings and persistent repeat rows.`);
 
   const aaqBeforeSwitch = await state();
   await page.locator('#course-select').selectOption('gcse');

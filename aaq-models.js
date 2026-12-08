@@ -1,3 +1,6 @@
+import { calculateAMT130Result } from './aaq-amt130-model.js?v=20261027-1';
+import { calculateVectorResult } from './aaq-vector-model.js?v=20261031-1';
+
 // Deterministic teaching models. These are synthetic readings, never patient data.
 // Unit conversions and physical relationships are kept separate from the UI.
 // Equal DNA loading after whole generations in 14N. Density is normalised:
@@ -19,6 +22,8 @@ export function calculateAAQResult(practical, parameter, trialIndex = 0) {
   const round = (v, dp = 2) => Number(v.toFixed(dp));
   const result = (value, label, unit, explanation, extra = {}) => ({ value, label, unit, explanation, ...extra });
   switch (practical.scene) {
+    case 'amt130vector': return calculateVectorResult(x, trialIndex);
+    case 'amt130': return calculateAMT130Result(x, trialIndex);
     case 'meselson': {
       const predictions = meselsonStahlPredictions(x);
       const heavyFraction = x === 0 ? 1 : 0, hybridFraction = x === 0 ? 0 : 2 ** (1 - x), lightFraction = 1 - heavyFraction - hybridFraction;

@@ -1,4 +1,5 @@
-// Original learning activities mapped to the OCR specification, version 7 (June 2026).
+// Original learning activities mapped to the OCR specification; AMT-130 mapping
+// checked against version 8 (October 2026), earlier activities against version 7.
 // These are teaching simulations, not OCR set assignments or evidence of hands-on competence.
 export const AAQ_SPEC_URL = 'https://www.ocr.org.uk/Images/697578-specification-cambridge-advanced-national-in-human-biology.pdf';
 
@@ -231,6 +232,59 @@ export const AAQ_PRACTICALS = [
     caution: 'Only the animated participant performs this test; no personal health data are collected.',
     simLimit: 'This is a conscious visual–motor response, not a spinal reflex. The synthetic catch distance does not measure your response speed.',
     question: { prompt: 'Why should this activity not be called a spinal reflex test?', options: ['Gravity stops acting when a person sees the ruler.', 'Seeing and catching the ruler involves conscious visual–motor processing.', 'A ruler has no measurable acceleration.'], answer: 1, explanation: 'The task involves visual perception and a coordinated voluntary catch; it does not isolate a spinal reflex arc.' },
+  },
+  {
+    id: 'aaq-amt130-vector', scene: 'amt130vector', group: 'genetics', linkedUnits: ['F176', 'F177'], title: 'Creating AMT-130', subtitle: 'From genetic instructions to an AAV5 vector',
+    unit: 'F172', topic: '4.1 / 4.2.1 · Gene therapy & genetic engineering', page: 65, color: '#7761c8', icon: '🧬',
+    objective: 'Build a conceptual AAV5 delivery vector and use fictional quality evidence to explain how AMT-130 is designed to lower huntingtin production.',
+    principle: 'AMT-130 uses adeno-associated virus type 5 (AAV5), not adenovirus. Its DNA cargo encodes an artificial microRNA; RNA silencing lowers production of normal and mutant huntingtin without repairing the HTT DNA sequence.',
+    steps: [
+      { title: 'Assemble the DNA cassette', detail: 'Choose the AAV5 carrier and DNA encoding an artificial microRNA. Join the schematic regulatory and cargo regions; colours represent roles, not DNA sequences.', action: 'prepare' },
+      { title: 'Package in producer cells', detail: 'Watch a simplified insect-cell production system supply capsid and packaging functions separately from the therapeutic DNA. The delivery vector does not contain the full viral replication machinery.', action: 'calibrate' },
+      { title: 'Separate and purify', detail: 'Follow the model vector particles as unwanted producer-cell material is separated. The animation summarises a process; appearance alone cannot establish purity.', action: 'purify' },
+      { title: 'Interpret quality evidence', detail: 'Inspect four fictional evidence cards: identity, purity, packaged DNA and biological activity. Decide whether to continue the teaching model or hold the fictional batch for investigation.', action: 'quality' },
+      { title: 'Follow the reference mechanism', detail: 'Explore how a correctly made reference vector delivers DNA to a nerve cell. Expression and processing produce microRNA that acts on HTT messenger RNA. A held teaching batch stays held.', action: 'run' },
+      { title: 'Record your evidence', detail: 'Save the evidence and your judgement. Explain why correct packaging and a functional signal alone do not prove clinical benefit or authorise real batch release.', action: 'record' },
+    ],
+    equipment: ['Schematic DNA cassette', 'AAV5 capsid model', 'Producer-cell cutaway', 'Separation display', 'Fictional quality records', 'Reference nerve-cell model'],
+    parameter: { label: 'Teaching batch', unit: '', min: 0, max: 2, step: 1, value: 0 },
+    variable: 'Compare three invented evidence sets: complete evidence, an identity mismatch and an impurity signal.',
+    controls: 'Use the same four evidence categories and interpretation rules. Treat the reference neuronal mechanism separately from any held fictional batch.',
+    caution: 'A classroom model of specialised gene-therapy development. It provides no manufacturing protocol, clinical decision or patient treatment instructions.',
+    simLimit: 'Supports F172 gene therapy and genetic engineering; this is not an OCR required practical. The cassette, cells and purification are schematic, not the proprietary AMT-130 process. Quality cards are invented and omit many real requirements. Continuing the model is not real batch release. The mechanism illustrates an intended biological action, not a prediction of benefit.',
+    sources: [
+      { title: 'uniQure: AAV platform and manufacturing overview', url: 'https://www.uniqure.com/science-innovation/aav-platform' },
+      { title: 'uniQure: AMT-130 vector, microRNA and HTT lowering', url: 'https://www.uniqure.com/programs-pipeline/phase-1-2-clinical-trial-of-amt-130' },
+      { title: 'FDA: gene-therapy quality evidence', url: 'https://www.fda.gov/regulatory-information/search-fda-guidance-documents/chemistry-manufacturing-and-control-cmc-information-human-gene-therapy-investigational-new-drug' },
+      { title: 'OCR Human Biology specification · F172', url: AAQ_SPEC_URL },
+    ],
+    question: { prompt: 'What does the AMT-130 AAV5 vector deliver to support huntingtin lowering?', options: ['Free microRNA alone, with no DNA instructions.', 'DNA encoding an artificial microRNA that acts through RNA silencing.', 'A DNA-editing enzyme that repairs the expanded HTT sequence.'], answer: 1, explanation: 'The DNA cargo supplies instructions for producing the artificial microRNA. It acts on messenger RNA and can lower both normal and mutant huntingtin production; it does not repair the inherited HTT DNA change.' },
+  },
+  {
+    id: 'aaq-amt130', scene: 'amt130', group: 'biomedical', linkedUnits: ['F172', 'F176'], title: 'AMT-130 clinical trial', subtitle: 'Huntington’s disease · sham control',
+    unit: 'F177', topic: '2.4 · Clinical trials & research bias', page: 125, color: '#637bd1', icon: '🧠',
+    objective: 'Investigate randomisation, blinding and sham surgery in a model Huntington’s disease clinical trial.',
+    principle: 'AMT-130 delivers DNA instructions for microRNA using an AAV5 vector. Cells produce the microRNA to lower both mutant and normal huntingtin. Clinical trials investigate safety and possible benefit.',
+    steps: [
+      { title: 'Consent and randomise', detail: 'Check informed consent and independent ethical review. Record baseline observations, then allocate the fictional participants by chance with assignment concealed.', action: 'prepare' },
+      { title: 'Compare active and sham procedures', detail: 'Explore the schematic active delivery to the caudate and putamen. Contrast it with an imitation procedure with no AMT-130 or brain infusion; keep the outcome groups coded.', action: 'calibrate' },
+      { title: 'Follow up while blinded', detail: 'Follow the coded groups over 12 months. Compare changes from baseline, record safety events and count missing observations before interpreting group averages.', action: 'run' },
+      { title: 'Record, unblind and evaluate', detail: 'Record the teaching dataset, reveal the allocation key and assess the evidence. Distinguish safety, exploratory clinical outcomes and biomarkers; explain what the design cannot establish.', action: 'record' },
+    ],
+    equipment: ['Schematic brain and striatal targets', 'Illustrative MRI-guided delivery system', 'AAV5 vector and microRNA model', 'Coded participant records', 'Random allocation system', 'Blinded follow-up dashboard'],
+    parameter: { label: 'Teaching dataset', unit: '', min: 0, max: 2, step: 1, value: 1 },
+    variable: 'Compare three invented datasets: similar trajectories, different trajectories, and an attrition trap. The selector changes the teaching dataset, not a treatment dose.',
+    controls: 'Conceal allocation, blind participants and outcome assessors, use the same follow-up schedule and prespecified outcomes, and compare baseline characteristics. Count everyone allocated and report missing data rather than treating it as recovery or zero change.',
+    caution: 'Sham surgery carries risks without delivering the experimental therapy. Explicit informed consent, independent review, safety monitoring and the right to withdraw are essential. Withdrawal does not undo an administered gene therapy.',
+    simLimit: 'An educational investigation of the original U.S. Phase I/II design, not surgical training, clinical evidence or an OCR required practical. Safety and tolerability are central; efficacy measures are exploratory. All outcome and safety values are invented. For classroom comparison, the 6 low-dose and 10 high-dose participants are pooled as 16 treated participants against 10 sham participants; this cannot compare doses. The 12-month model does not represent later open-label follow-up, crossover or external-control analyses.',
+    historicalDesign: 'The original U.S. cohorts enrolled 26 participants with early manifest Huntington’s disease: 6 low dose, 10 high dose and 10 sham. The blinded core lasted 12 months, followed by longer unblinded follow-up. Caudate and putamen together form the striatum.',
+    sources: [
+      { title: 'Original trial registration · NCT04120493', url: 'https://clinicaltrials.gov/study/NCT04120493' },
+      { title: 'uniQure · Trial design and cohorts', url: 'https://www.uniqure.com/programs-pipeline/clinical-trials' },
+      { title: 'uniQure · Mechanism and sham-procedure explanation', url: 'https://www.uniqure.com/programs-pipeline/phase-1-2-clinical-trial-of-amt-130' },
+      { title: 'UCSF · Safety and proof-of-concept study', url: 'https://memory.ucsf.edu/research-trials/clinical-trials/amt-130' },
+    ],
+    question: { prompt: 'Why include a sham-surgery group and blinded outcome assessment?', options: ['They reduce expectation and assessment bias, while still requiring ethical justification because sham surgery has risks.', 'They guarantee that the therapy works and that no participant can be harmed.', 'They remove the need for random allocation or safety monitoring.'], answer: 0, explanation: 'A comparable procedural experience and masked assessment help separate treatment effects from expectation and observer bias. Neither eliminates all bias or risk; consent, independent review and safety follow-up remain necessary.' },
   },
   {
     id: 'aaq-antimicrobial', scene: 'antimicrobial', group: 'biomedical', linkedUnits: ['F173', 'F170'], title: 'Antimicrobial screening', subtitle: 'Compare inhibition zones',

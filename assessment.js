@@ -691,6 +691,130 @@ export const assessmentDatabase = {
     ]
   },
 
+  motoreffect: {
+    practicalId: 'motoreffect',
+    title: 'Motor Effect: Force on a Conductor',
+    subject: 'physics',
+    icon: '🧲',
+    color: '#4361b3',
+    taskScenario: 'Investigate how current, active conductor length or magnetic flux density affects the force on a wire. Change one variable at a time and measure force in newtons with a zeroed sensor. Each coil turn contributes one 5 cm lower span inside the field; the upper return wires remain outside it.',
+    apparatusChallenge: {
+      instruction: 'Choose the equipment needed to control the current and magnetic field, support the coil and measure the force. Keep the active wire perpendicular to the field and clear of the magnet poles.',
+      slots: [
+        { id: 'supply', label: 'Current Control', requiredItem: 'motor_supply', hint: 'Regulated low-voltage DC supply maintains the chosen current' },
+        { id: 'current', label: 'Current Measurement', requiredItem: 'motor_ammeter', hint: 'Ammeter connected in series with the coil' },
+        { id: 'conductor', label: 'Active Conductor', requiredItem: 'motor_coil', hint: 'Supported insulated-wire coil with known lower-span length' },
+        { id: 'field', label: 'Magnetic Field', requiredItem: 'motor_magnet', hint: 'Adjustable field with a measured flux density in tesla' },
+        { id: 'force', label: 'Force Measurement', requiredItem: 'motor_force_sensor', hint: 'Zeroed force sensor reports the magnetic force on the conductor in newtons' }
+      ],
+      palette: [
+        { id: 'motor_supply', name: 'Regulated DC Power Supply', icon: '🔌', isCorrect: true, role: 'Sets and maintains coil current' },
+        { id: 'motor_ammeter', name: 'Series Ammeter', icon: 'A', isCorrect: true, role: 'Measures the current through every turn' },
+        { id: 'motor_coil', name: 'Insulated Wire Coil and Clamp Stand', icon: '〰', isCorrect: true, role: 'Holds equal lower spans perpendicular to the field, with return wires outside it' },
+        { id: 'motor_magnet', name: 'Adjustable Magnet with Field Sensor', icon: '🧲', isCorrect: true, role: 'Provides a uniform gap field with measured magnetic flux density' },
+        { id: 'motor_force_sensor', name: 'Force Sensor and Data Logger', icon: 'N', isCorrect: true, role: 'Measures the magnetic force after the coil weight has been zeroed' },
+        { id: 'motor_voltmeter', name: 'Voltmeter Alone', icon: 'V', isCorrect: false, distractorReason: 'Voltage alone does not establish the current when wire length or temperature changes' },
+        { id: 'motor_iron_filings', name: 'Iron Filings', icon: '🧂', isCorrect: false, distractorReason: 'Show field patterns but do not measure magnetic flux density in tesla' }
+      ]
+    },
+    methodChallenge: {
+      scrambledSteps: [
+        { id: 'motor_setup', text: 'With the current off, position only the lower wire spans in the magnet gap at 90° to the field. Zero the force sensor with the coil supported.' },
+        { id: 'motor_controls', text: 'Choose current, number of turns or magnetic flux density as the independent variable. Set the other two to fixed values and keep the coil position and current direction constant.' },
+        { id: 'motor_measure', text: 'Switch on the regulated supply, check the ammeter and wait for the force reading to settle. Record current, turns, active length, field strength and force.' },
+        { id: 'motor_repeat', text: 'Switch off before changing the coil. Re-zero after changing its weight, then test at least five values of the chosen variable. Repeat readings and plot force against that variable.' }
+      ],
+      correctOrder: ['motor_setup', 'motor_controls', 'motor_measure', 'motor_repeat'],
+      reasoningQuestions: [
+        {
+          id: 'motor_active_length',
+          prompt: 'A coil has 6 turns. Only one 5 cm lower span per turn lies in the field. What length belongs in F = BIL?',
+          options: [
+            { text: '0.30 m: add the six 0.05 m active spans.', correct: true },
+            { text: '0.05 m: only one turn can experience a force.', correct: false },
+            { text: 'The total length of every side of the coil, including wires outside the field.', correct: false },
+            { text: '30 m: centimetres can be used directly in the equation.', correct: false }
+          ],
+          explanation: 'Use the total conductor length inside the uniform field and perpendicular to it: L = N × 0.05 m. The return wires are outside the field and are not included.'
+        },
+        {
+          id: 'motor_control_current',
+          prompt: 'Why must the current be checked and held constant when investigating the number of turns?',
+          options: [
+            { text: 'Adding wire changes resistance. A fixed voltage alone would not keep current constant, so both current and active length could change.', correct: true },
+            { text: 'Adding wire always changes the magnetic field to exactly the same value.', correct: false },
+            { text: 'An ammeter measures the number of turns automatically.', correct: false },
+            { text: 'Force is independent of current once the circuit is switched on.', correct: false }
+          ],
+          explanation: 'To test active length alone, hold I and B constant. A regulated current supply and an ammeter prevent changing resistance from confounding the investigation.'
+        },
+        {
+          id: 'motor_force_calculation',
+          prompt: 'Five active spans are each 0.05 m long. With I = 2.0 A and B = 0.40 T, what force magnitude is predicted?',
+          options: [
+            { text: '0.20 N', correct: true },
+            { text: '0.04 N', correct: false },
+            { text: '20 N', correct: false },
+            { text: '0 N because the upper return wires cancel the force.', correct: false }
+          ],
+          explanation: 'L = 5 × 0.05 = 0.25 m. F = 0.40 × 2.0 × 0.25 = 0.20 N. The upper return wires are outside the field, so they do not cancel the measured force.'
+        },
+        {
+          id: 'motor_reversal',
+          prompt: 'The current direction is reversed while its magnitude, the active length and the field stay unchanged. What happens?',
+          options: [
+            { text: 'The force reverses direction and has the same magnitude.', correct: true },
+            { text: 'The force doubles without changing direction.', correct: false },
+            { text: 'The force becomes zero because reverse current has no magnetic effect.', correct: false },
+            { text: 'The force becomes parallel to the magnetic field.', correct: false }
+          ],
+          explanation: 'Fleming’s left-hand rule gives the force direction. Reversing conventional current reverses the force; the product BIL has the same magnitude.'
+        }
+      ]
+    },
+    limitationsChallenge: [
+      {
+        id: 'motor_zero_error',
+        title: 'Zero Error after Changing the Coil',
+        scenario: 'A student adds turns and switches the current on without re-zeroing the force sensor. The heavier coil changes its reading even with no current.',
+        limitation: 'The reading includes a changed support load as well as magnetic force, producing a systematic offset.',
+        upgradePrompt: 'How should the measurement be corrected?',
+        options: [
+          { text: 'Switch the current off and zero the sensor with the new coil supported. Measure the force change from this baseline.', correct: true, advantage: 'Removes the coil’s static load from the magnetic-force measurement.' },
+          { text: 'Zero the sensor while the current is on and the magnetic force is acting.', correct: false, advantage: 'Would subtract the magnetic force that the experiment is intended to measure.' },
+          { text: 'Take more readings without changing the zero setting.', correct: false, advantage: 'Repeats the same systematic offset rather than removing it.' }
+        ],
+        markScheme: 'Award 1 mark for zeroing with current off; 1 mark for repeating this after changing the supported coil weight.'
+      },
+      {
+        id: 'motor_current_drift',
+        title: 'Current Changes as the Wire Warms',
+        scenario: 'The supply holds voltage constant. During a long trial the wire warms, its resistance increases and the ammeter reading falls.',
+        limitation: 'Current is no longer controlled, so a change in force cannot be attributed only to length or field strength.',
+        upgradePrompt: 'Which improvement keeps the investigation fair?',
+        options: [
+          { text: 'Use regulated current, monitor the ammeter and switch off between readings to limit heating.', correct: true, advantage: 'Maintains the selected current while limiting temperature drift.' },
+          { text: 'Ignore the ammeter because constant voltage guarantees constant current.', correct: false, advantage: 'Current depends on resistance as well as voltage.' },
+          { text: 'Increase the number of turns and magnetic field together in every trial.', correct: false, advantage: 'Changes additional variables and prevents a fair comparison.' }
+        ],
+        markScheme: 'Award 1 mark for maintaining and checking current; 1 mark for limiting heating between readings.'
+      },
+      {
+        id: 'motor_field_alignment',
+        title: 'Active Wire Outside the Uniform Field',
+        scenario: 'The coil shifts as turns are changed. Some lower spans move beyond the magnet gap, and the wire is no longer perpendicular to the field.',
+        limitation: 'The effective active length and angle change, so F = BIL at 90° no longer describes the intended setup.',
+        upgradePrompt: 'How should the apparatus be improved?',
+        options: [
+          { text: 'Use a fixed alignment jig, keep every active span inside the uniform gap and check the field with a calibrated field sensor.', correct: true, advantage: 'Keeps conductor angle, active span length and measured field consistent.' },
+          { text: 'Use the whole coil circumference as L regardless of its position.', correct: false, advantage: 'Includes wire outside the field and overestimates the active length.' },
+          { text: 'Use a larger-looking magnet and assume its field must be stronger.', correct: false, advantage: 'Magnet size alone does not establish magnetic flux density.' }
+        ],
+        markScheme: 'Award 1 mark for fixed perpendicular alignment in the uniform gap; 1 mark for measuring field strength rather than inferring it from magnet size.'
+      }
+    ]
+  },
+
   specificheat: {
     practicalId: 'specificheat',
     title: 'Specific Heat Capacity of Metals',

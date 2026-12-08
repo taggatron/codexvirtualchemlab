@@ -1,5 +1,9 @@
-import { AAQ_PRACTICALS, AAQ_SPEC_URL } from './aaq-catalog.js?v=20260928-2';
-import { calculateAAQResult, summariseAAQResults } from './aaq-models.js?v=20260928-2';
+import { AAQ_PRACTICALS, AAQ_SPEC_URL } from './aaq-catalog.js?v=20261031-1';
+import { calculateAAQResult, summariseAAQResults } from './aaq-models.js?v=20261031-1';
+import { renderVectorMethod, renderVectorResults, renderVectorExtension, selectedVectorRecord, vectorDesignValid, vectorDecisionValid } from './aaq-vector-ui.js?v=20261031-2';
+import { vectorCSV } from './aaq-vector-model.js?v=20261031-1';
+import { renderAMTMethod, renderAMTResults, renderAMTExtension, selectedAMTRecord, AMT_INTERPRETATIONS } from './aaq-amt130-ui.js?v=20261027-1';
+import { amt130CSV } from './aaq-amt130-model.js?v=20261027-1';
 import { renderMeselsonResults } from './aaq-meselson-results.js?v=20260928-2';
 
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -102,8 +106,22 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   const $ = selector => host.querySelector(selector);
   const root = $('#aaq');
   const current = () => AAQ_PRACTICALS.find(practical => practical.id === selected);
+  const recordStage = () => current().steps.length - 1;
+  const vectorNeedsReview = state => current().scene === 'amt130vector' && ((state.stage === 0 && !state.vectorDesignChecked) || (state.stage === 4 && !state.vectorDecisionChecked));
+  function vectorReviewTarget(state) {
+    if (state.stage === 4) return state.vectorDecision ? '#vector-check-decision' : '#vector-decision';
+    if (!state.vectorCargo || (state.vectorDesignFeedback && state.vectorCargo !== 'dna')) return '#vector-cargo';
+    if (!state.vectorCapsid || (state.vectorDesignFeedback && state.vectorCapsid !== 'aav5')) return '#vector-capsid';
+    return '#vector-check-design';
+  }
+  function vectorReviewMessage(state) {
+    if (state.stage === 4) return 'Review the quality evidence in Method, choose your judgement, then select Check my judgement.';
+    if (state.vectorDesignFeedback) return 'Review your component choices in Method, then check your design again.';
+    if (!state.vectorCargo || !state.vectorCapsid) return 'Choose the payload and capsid in Method. The action button opens the next required choice.';
+    return 'Both components are selected. Select Check my design in Method to unlock the assembly animation.';
+  }
   function session() {
-    if (!sessions.has(selected)) sessions.set(selected, { stage: 0, progress: 0, running: false, parameter: current().parameter.value, trialIndex: 0, result: null, results: [], completed: false, status: 'Equipment is ready. Set your condition, then begin the method.', answer: null, notes: '', unknown: false });
+    if (!sessions.has(selected)) sessions.set(selected, { stage: 0, progress: 0, running: false, parameter: current().parameter.value, trialIndex: 0, result: null, results: [], completed: false, status: current().scene === 'amt130vector' ? 'Choose the DNA payload and capsid in Method, then check your design to begin.' : current().scene === 'amt130' ? 'Choose a teaching dataset and acknowledge consent and independent review in Method to enable allocation.' : 'Equipment is ready. Set your condition, then begin the method.', answer: null, notes: '', unknown: false, amtConsent: false, amtReview: false, amtSelected: null, vectorCargo: '', vectorCapsid: '', vectorDesignChecked: false, vectorDesignFeedback: '', vectorDecision: '', vectorDecisionChecked: false, vectorDecisionFeedback: '', vectorSelected: null });
     return sessions.get(selected);
   }
   function source(practical) {
@@ -118,11 +136,16 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   function renderIntro() {
     const practical = current();
     root.style.setProperty('--practical-color', practical.color);
+    root.classList.toggle('aaq-amt130', practical.scene === 'amt130');
+    root.classList.toggle('aaq-vector', practical.scene === 'amt130vector');
+    $('.aaq-scene-note').textContent = practical.scene === 'amt130vector' ? 'MOLECULAR SCHEMATIC · FICTIONAL CHECKS · NOT TO SCALE' : practical.scene === 'amt130' ? 'SCHEMATIC ANATOMY · INVENTED DATA · TIME COMPRESSED' : 'SIMULATED DATA · ANIMATION TIME COMPRESSED';
     const directPath = practical.id === 'aaq-meselson-stahl' ? '/meselson-stahl' : `/?course=aaq&practical=${practical.id}`;
     $('#aaq-intro').innerHTML = `<div class="aaq-eyebrow"><span>${escapeHTML(practical.unit)} <span class="aaq-unit-divider">/</span> ${escapeHTML(practical.topic)}</span><div class="aaq-eyebrow-links"><button id="aaq-share-link" class="aaq-share-link" data-link="${directPath}" title="Copy direct link to this practical" aria-label="Copy direct link">⎘ DIRECT LINK</button><a href="${source(practical)}" target="_blank" rel="noreferrer">SPECIFICATION ↗</a></div></div><h1>${escapeHTML(practical.title)}</h1><p>${escapeHTML(practical.objective)}</p><div class="aaq-principle"><span>THE SCIENCE</span><strong>${escapeHTML(practical.principle)}</strong></div>`;
   }
   function renderMethod() {
     const practical = current(), state = session(), parameter = practical.parameter;
+    if (practical.scene === 'amt130vector') return renderVectorMethod(practical, state);
+    if (practical.scene === 'amt130') return renderAMTMethod(practical, state);
     return `<div class="aaq-panel-heading"><h2>Your method</h2><span>${Math.min(state.stage, 4)} / 4</span></div><p class="aaq-panel-intro">Work through the technique. Select a step to revisit its setup.</p><ol class="aaq-method-list">${practical.steps.map((step, index) => `<li><button class="aaq-step${state.stage === index ? ' is-active' : ''}${state.stage > index ? ' is-done' : ''}" data-step="${index}"><span class="aaq-step-number">${state.stage > index ? '✓' : index + 1}</span><span><strong>${escapeHTML(step.title)}</strong><small>${escapeHTML(step.detail)}</small></span></button></li>`).join('')}</ol><div class="aaq-condition"><label for="aaq-parameter">${escapeHTML(parameter.label)} <output id="aaq-parameter-value">${fmt(state.parameter)} ${escapeHTML(parameter.unit)}</output></label><input id="aaq-parameter" type="range" min="${parameter.min}" max="${parameter.max}" step="${parameter.step}" value="${state.parameter}" ${state.stage > 0 || state.running ? 'disabled' : ''}><div class="aaq-range-extents"><span>${parameter.min} ${escapeHTML(parameter.unit)}</span><span>${parameter.max} ${escapeHTML(parameter.unit)}</span></div><p>${state.stage > 0 ? 'Choose NEW TRIAL to change this condition.' : 'Set the condition before starting this trial.'}</p></div><details class="aaq-detail"><summary>Keep the comparison fair</summary><p>${escapeHTML(practical.controls || practical.control || 'Keep sample size, apparatus, observation time and all other conditions constant.')}</p></details>`;
   }
   function graphMarkup(rows) {
@@ -137,35 +160,52 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   }
   function renderResults() {
     const state = session(), practical = current(), rows = state.results, latest = rows.at(-1);
+    if (practical.scene === 'amt130vector') return renderVectorResults(practical, state);
+    if (practical.scene === 'amt130') return renderAMTResults(practical, state);
     if (practical.scene === 'meselson') return renderMeselsonResults(rows, state.dnaGeneration);
     return `<div class="aaq-panel-heading"><h2>Results notebook</h2><span>${rows.length} saved</span></div>${latest?.qualitative ? '<p class="aaq-panel-intro">Record the observed colour. These categories are semi-quantitative; they are not continuous absorbance measurements.</p>' : graphMarkup(rows)}${rows.length ? `<div class="aaq-table-scroll"><table><caption>${escapeHTML(practical.title)} · simulated readings</caption><thead><tr><th>Trial</th><th>${escapeHTML(practical.parameter.label)}<small>${escapeHTML(practical.parameter.unit)}</small></th><th>${escapeHTML(latest.label)}<small>${escapeHTML(latest.unit)}</small></th></tr></thead><tbody>${rows.map((row, index) => `<tr><td>${index + 1}</td><td>${fmt(row.parameter)}</td><td>${escapeHTML(row.display || fmt(row.value))}</td></tr>`).join('')}</tbody></table></div><button class="aaq-button aaq-export" id="aaq-export">↓ DOWNLOAD RESULTS (.CSV)</button><div class="aaq-result-explanation">${escapeHTML(latest.explanation)}</div>${practical.scene === 'colorimeter' ? `<div class="aaq-condition"><strong>Unknown sample · A = 0.486</strong><p>Measure standards below and above the unknown to interpolate its concentration.</p><button class="aaq-button" id="aaq-unknown" ${!(rows.some(row => row.parameter < 2.7) && rows.some(row => row.parameter > 2.7)) ? 'disabled' : ''}>ESTIMATE UNKNOWN</button>${state.unknown ? '<p class="aaq-feedback correct">0.486 ÷ 0.180 = <strong>2.70 g dm⁻³</strong> in this model.</p>' : ''}</div>` : ''}<details class="aaq-detail"><summary>Repeats and uncertainty</summary><p>This deterministic model gives identical readings at the same condition. Repeats practise recording; a zero simulated range does not mean real measurements have zero uncertainty.</p>${summariseAAQResults(rows).map(row => `<p>${fmt(row.parameter)} ${escapeHTML(practical.parameter.unit)}: n = ${row.count}, mean = ${fmt(row.mean)}, range = ${fmt(row.range)}.</p>`).join('')}</details>` : ''}`;
   }
   function renderEvaluate() {
     const state = session(), practical = current(), question = practical.question;
-    return `<div class="aaq-panel-heading"><h2>Check your understanding</h2><span>PRACTICE</span></div><p class="aaq-panel-intro">An independent learning check for this practical.</p><div class="aaq-question"><h3>${escapeHTML(question.prompt)}</h3><div class="aaq-answers">${question.options.map((option, index) => `<button data-answer="${index}" class="aaq-answer${state.answer === index ? ' is-chosen' : ''}" aria-pressed="${state.answer === index}"><span>${String.fromCharCode(65 + index)}</span>${escapeHTML(option)}</button>`).join('')}</div>${state.answer !== null ? `<div class="aaq-feedback ${state.answer === question.answer ? 'correct' : 'retry'}" role="status"><strong>${state.answer === question.answer ? 'Correct.' : 'Reconsider your answer.'}</strong> ${escapeHTML(question.explanation)}</div>` : ''}</div><details class="aaq-detail" open><summary>Evaluate this investigation</summary><p>${escapeHTML(practical.controls || 'Consider control variables, calibration and repeated observations.')}</p><p>${escapeHTML(practical.simLimit || practical.caution || 'The model simplifies a biological system. Evaluate sources of uncertainty and individual biological variation before generalising a trend.')}</p></details><label class="aaq-notes-label" for="aaq-notes">Your conclusion</label><textarea id="aaq-notes" rows="4" placeholder="Use your readings to explain a pattern and suggest an improvement…">${escapeHTML(state.notes)}</textarea><p class="aaq-panel-intro">Notes and results stay available while this page is open.</p><a class="aaq-source-link" href="${source(practical)}" target="_blank" rel="noreferrer">${escapeHTML(practical.unit)} · ${escapeHTML(practical.topic)} · OCR specification p. ${practical.page} ↗</a>`;
+    return `<div class="aaq-panel-heading"><h2>Check your understanding</h2><span>PRACTICE</span></div><p class="aaq-panel-intro">An independent learning check for this practical.</p><div class="aaq-question"><h3>${escapeHTML(question.prompt)}</h3><div class="aaq-answers">${question.options.map((option, index) => `<button data-answer="${index}" class="aaq-answer${state.answer === index ? ' is-chosen' : ''}" aria-pressed="${state.answer === index}"><span>${String.fromCharCode(65 + index)}</span>${escapeHTML(option)}</button>`).join('')}</div>${state.answer !== null ? `<div class="aaq-feedback ${state.answer === question.answer ? 'correct' : 'retry'}" role="status"><strong>${state.answer === question.answer ? 'Correct.' : 'Reconsider your answer.'}</strong> ${escapeHTML(question.explanation)}</div>` : ''}</div><details class="aaq-detail" open><summary>Evaluate this investigation</summary><p>${escapeHTML(practical.controls || 'Consider control variables, calibration and repeated observations.')}</p><p>${escapeHTML(practical.simLimit || practical.caution || 'The model simplifies a biological system. Evaluate sources of uncertainty and individual biological variation before generalising a trend.')}</p></details>${practical.scene === 'amt130vector' ? renderVectorExtension(practical) : practical.scene === 'amt130' ? renderAMTExtension(practical) : ''}<label class="aaq-notes-label" for="aaq-notes">Your conclusion</label><textarea id="aaq-notes" rows="4" placeholder="Use your readings to explain a pattern and suggest an improvement…">${escapeHTML(state.notes)}</textarea><p class="aaq-panel-intro">Notes and results stay available while this page is open.</p><a class="aaq-source-link" href="${source(practical)}" target="_blank" rel="noreferrer">${escapeHTML(practical.unit)} · ${escapeHTML(practical.topic)} · OCR specification p. ${practical.page} ↗</a>`;
   }
+  let lastRenderedPanel = '';
   function renderPanel() {
+    const resetScroll = panel !== lastRenderedPanel;
+    lastRenderedPanel = panel;
     host.querySelectorAll('[data-panel]').forEach(button => { button.classList.toggle('is-active', button.dataset.panel === panel); button.setAttribute('aria-selected', button.dataset.panel === panel); });
     $('#aaq-panel').setAttribute('aria-labelledby', `aaq-tab-${panel}`);
     const practical = current();
     $('#aaq-panel').innerHTML = panel === 'method' ? renderMethod() : panel === 'results' ? renderResults() : panel === 'evaluate' ? renderEvaluate() : `<div class="aaq-panel-heading"><h2>On your bench</h2><span>READY</span></div><p class="aaq-panel-intro">The equipment is prepared for this guided practical.</p><ul class="aaq-equipment-list">${practical.equipment.map((item, index) => `<li><span>${String(index + 1).padStart(2, '0')}</span><div><strong>${escapeHTML(item)}</strong><small>Prepared on the virtual bench</small></div><b aria-label="Ready">✓</b></li>`).join('')}</ul><div class="aaq-result-explanation"><strong>Working with samples</strong><p>${escapeHTML(practical.caution || practical.simLimit || 'This practical uses synthetic samples and readings.')}</p></div><a class="aaq-source-link" href="${source(practical)}" target="_blank" rel="noreferrer">View OCR topic mapping ↗</a>`;
     $('#aaq-assessment').classList.toggle('is-active', panel === 'evaluate');
+    if (resetScroll) $('#aaq-panel').scrollTop = 0;
   }
   function renderControls() {
-    const state = session(), practical = current(), step = practical.steps[Math.min(state.stage, 3)];
+    const state = session(), practical = current(), step = practical.steps[Math.min(state.stage, recordStage())];
+    const result = practical.scene === 'amt130vector' && panel === 'results' ? selectedVectorRecord(state) || state.result : practical.scene === 'amt130' && panel === 'results' ? selectedAMTRecord(state) || state.result : state.result;
     const button = $('#aaq-primary');
     button.textContent = state.completed ? '✓ TRIAL RECORDED' : state.running ? `${step.title}…` : step.title;
-    button.disabled = state.running || state.completed;
+    if (vectorNeedsReview(state)) button.textContent = focus ? 'OPEN METHOD TO CONTINUE' : state.stage === 4 ? 'REVIEW QUALITY EVIDENCE' : !state.vectorCargo || !state.vectorCapsid ? 'CHOOSE VECTOR COMPONENTS' : state.vectorDesignFeedback ? 'REVIEW VECTOR COMPONENTS' : 'CHECK DESIGN TO ASSEMBLE';
+    button.disabled = state.running || state.completed || (practical.scene === 'amt130' && state.stage === 0 && (!state.amtConsent || !state.amtReview));
+    button.setAttribute('aria-describedby', 'aaq-status');
     button.style.setProperty('--step-progress', `${state.running ? state.progress * 100 : 0}%`);
     $('#aaq-repeat').disabled = state.running || (state.stage === 0 && !state.result);
-    $('#aaq-scene-status').textContent = state.running ? 'PRACTICAL IN PROGRESS' : state.completed ? 'READING SAVED' : state.stage === 3 ? 'READY TO RECORD' : 'READY TO EXPLORE';
+    $('#aaq-scene-status').textContent = state.running ? 'PRACTICAL IN PROGRESS' : state.completed ? 'READING SAVED' : state.stage === recordStage() ? 'READY TO RECORD' : 'READY TO EXPLORE';
     $('#aaq-step-indicator').innerHTML = practical.steps.map((_, index) => `<span class="${index < state.stage ? 'is-done' : index === state.stage ? 'is-current' : ''}">${index < state.stage ? '✓' : index + 1}</span>`).join('');
-    $('#aaq-reading-label').textContent = state.result ? state.result.label.toUpperCase() : 'LIVE READING';
-    $('#aaq-reading').innerHTML = state.result ? `${escapeHTML(state.result.display || fmt(state.result.value))} <small>${escapeHTML(state.result.qualitative ? '' : state.result.unit)}</small>` : '— <small>Awaiting measurement</small>';
+    $('#aaq-reading-label').textContent = result ? result.label.toUpperCase() : 'LIVE READING';
+    $('#aaq-reading').innerHTML = result ? `${escapeHTML(result.display || fmt(result.value))} <small>${escapeHTML(result.qualitative ? '' : result.unit)}</small>` : '— <small>Awaiting measurement</small>';
     $('#aaq-status').textContent = state.status;
     const observation = $('#aaq-observation');
-    observation.hidden = !state.result;
-    if (state.result) observation.innerHTML = `<span>OBSERVATION</span><strong>${escapeHTML(state.result.display || fmt(state.result.value))} ${escapeHTML(state.result.qualitative ? '' : state.result.unit)}</strong><p>${escapeHTML(state.result.label)}</p>`;
+    observation.hidden = !result || ['amt130', 'amt130vector'].includes(practical.scene);
+    if (practical.scene === 'amt130vector' && !result) {
+      $('#aaq-reading-label').textContent = 'VECTOR WORKFLOW';
+      $('#aaq-reading').innerHTML = `${Math.min(state.stage + 1, 5)} <small>of 5 stages</small>`;
+    }
+    if (practical.scene === 'amt130' && !result) {
+      $('#aaq-reading-label').textContent = state.stage >= 2 ? 'BLINDED FOLLOW-UP' : 'FICTIONAL COHORT';
+      $('#aaq-reading').innerHTML = state.stage >= 2 ? `${Math.floor((state.stage >= 3 ? 1 : state.progress) * 12)} <small>months</small>` : '26 <small>participants</small>';
+    }
+    if (result) observation.innerHTML = `<span>OBSERVATION</span><strong>${escapeHTML(result.display || fmt(result.value))} ${escapeHTML(result.qualitative ? '' : result.unit)}</strong><p>${escapeHTML(result.label)}</p>`;
   }
   function render() { renderCatalogue(); renderIntro(); renderPanel(); renderControls(); renderScene(); }
   function renderScene() {
@@ -181,7 +221,7 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   }
   async function ensureRenderer() {
     if (renderer) return;
-    if (!rendererPromise) rendererPromise = import('./aaq-scene.js?v=20260928-2').then(({ AAQScene }) => {
+    if (!rendererPromise) rendererPromise = import('./aaq-scene.js?v=20261031-1').then(({ AAQScene }) => {
       renderer = new AAQScene($('#aaq-canvas'));
       if (!renderer.available) { renderer.dispose(); renderer = null; throw new Error('WebGL is unavailable'); }
       $('#aaq-loading').hidden = true;
@@ -198,7 +238,9 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
     clock += dt * 1000;
     const state = session();
     if (!state.running) return;
-    const duration = current().scene === 'meselson'
+    const duration = current().scene === 'amt130vector' ? [6, 8, 7, 6, 8][state.stage] || 1
+      : current().scene === 'amt130' ? [3, 12, 7][state.stage] || 1
+      : current().scene === 'meselson'
       ? state.stage === 1 ? Math.max(3, state.parameter * 1.5) : state.stage === 2 ? 16 : 1.65
       : state.stage === 2 ? 2.8 : 1.65;
     state.progress = Math.min(1, state.progress + dt / duration);
@@ -206,10 +248,10 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
       state.running = false;
       state.progress = 0;
       state.stage++;
-      if (state.stage === 3) {
+      if (state.stage === recordStage()) {
         state.result = calculateAAQResult(current(), state.parameter, state.trialIndex);
-        state.status = 'Measurement complete. Record this reading in your results notebook.';
-      } else state.status = `${current().steps[state.stage - 1].title} complete. ${current().steps[state.stage].detail}`;
+        state.status = current().scene === 'amt130vector' ? 'Workflow complete. Record your design and quality evidence in the notebook.' : current().scene === 'amt130' ? 'Blinded follow-up complete. Record the dataset, judge the coded comparison, then reveal the allocation key.' : 'Measurement complete. Record this reading in your results notebook.';
+      } else state.status = current().scene === 'amt130vector' && state.stage === 4 ? 'Quality checks complete. Interpret the evidence in Method to unlock the reference nerve-cell mechanism.' : `${current().steps[state.stage - 1].title} complete. ${current().steps[state.stage].detail}`;
       renderPanel();
     }
     renderControls();
@@ -241,10 +283,27 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   function startStep() {
     const state = session();
     if (state.running || state.completed) return;
-    if (state.stage === 3) {
+    if (current().scene === 'amt130' && state.stage === 0 && (!state.amtConsent || !state.amtReview)) return;
+    if (vectorNeedsReview(state)) {
+      if (focus) {
+        focus = false; root.classList.remove('aaq-focused'); $('#aaq-focus').classList.remove('is-active'); $('#aaq-focus').textContent = 'FOCUS MODE ⛶';
+      }
+      state.status = vectorReviewMessage(state);
+      panel = 'method'; lastRenderedPanel = ''; render(); resizeScene();
+      const control = $(vectorReviewTarget(state));
+      control?.scrollIntoView({ block: 'center' });
+      control?.focus({ preventScroll: true });
+      return;
+    }
+    if (state.stage === recordStage()) {
       state.results.push({ ...state.result, parameter: state.parameter, trial: state.results.length + 1 });
+      if (current().scene === 'amt130vector') {
+        state.vectorSelected = state.results.length - 1;
+        Object.assign(state.results.at(-1), { judgment: state.vectorDecision, design: { cargo: state.vectorCargo, capsid: state.vectorCapsid } });
+      }
+      if (current().scene === 'amt130') state.amtSelected = state.results.length - 1;
       if (current().scene === 'meselson') state.dnaGeneration = state.parameter;
-      state.stage = 4;
+      state.stage = current().steps.length;
       state.completed = true;
       state.status = `Trial ${state.results.length} saved. Start a new trial to compare another condition, or explore your results.`;
       panel = 'results';
@@ -260,12 +319,25 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   }
   function repeat() {
     const state = session();
-    Object.assign(state, { stage: 0, progress: 0, running: false, result: null, completed: false, trialIndex: state.trialIndex + 1, status: 'A fresh trial is ready. Change the condition or repeat the same value.' });
-    panel = 'method';
+    Object.assign(state, { stage: 0, progress: 0, running: false, result: null, completed: false, trialIndex: state.trialIndex + 1, amtConsent: false, amtReview: false, amtSelected: null, vectorCargo: '', vectorCapsid: '', vectorDesignChecked: false, vectorDesignFeedback: '', vectorDecision: '', vectorDecisionChecked: false, vectorDecisionFeedback: '', vectorSelected: null, status: 'A fresh trial is ready. Change the condition or repeat the same value.' });
+    panel = 'method'; lastRenderedPanel = '';
     render();
   }
   function download() {
     const state = session(), practical = current();
+    if (practical.scene === 'amt130vector') {
+      if (!state.results.length) return;
+      const url = URL.createObjectURL(new Blob(['\uFEFF' + vectorCSV(state.results)], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a'); link.href = url; link.download = 'AMT-130-vector-fictional-batch-evidence.csv'; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000); return;
+    }
+    if (practical.scene === 'amt130') {
+      const selected = selectedAMTRecord(state);
+      if (!selected) return;
+      const url = URL.createObjectURL(new Blob(['\uFEFF' + amt130CSV([selected], !!selected.unblinded)], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a'); link.href = url; link.download = `AMT-130-fictional-trial-${selected.trial}-${selected.unblinded ? 'revealed' : 'coded'}.csv`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000); return;
+    }
     const csv = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const readings = practical.scene === 'meselson'
       ? [['Trial', 'Generations in 14N', 'Heavy DNA (%)', 'Hybrid DNA (%)', 'Light DNA (%)', 'Interpretation'], ...state.results.map(row => [row.trial, row.generation, row.heavyFraction * 100, row.hybridFraction * 100, row.lightFraction * 100, row.explanation])]
@@ -319,6 +391,57 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   }
   host.addEventListener('change', event => {
     if (event.target.id === 'course-select') setCourse(event.target.value);
+    if (current().scene === 'amt130vector') {
+      const state = session(), target = event.target;
+      if (state.stage === 0 && !state.running) {
+        if (target.id === 'vector-batch') {
+          const value = Number(target.value);
+          if (Number.isInteger(value) && value >= 0 && value <= 2) { state.parameter = value; renderPanel(); renderScene(); }
+        }
+        if (['vector-cargo', 'vector-capsid'].includes(target.id)) {
+          state[target.id === 'vector-cargo' ? 'vectorCargo' : 'vectorCapsid'] = target.value;
+          state.vectorDesignChecked = false;
+          state.vectorDesignFeedback = '';
+          state.status = vectorReviewMessage(state);
+          renderPanel(); renderControls();
+          $(`#${target.id}`)?.focus({ preventScroll: true });
+        }
+      }
+      if (target.id === 'vector-decision' && state.stage === 4 && !state.running) {
+        state.vectorDecision = ['continue', 'hold'].includes(target.value) ? target.value : '';
+        state.vectorDecisionChecked = false;
+        state.vectorDecisionFeedback = '';
+        state.status = vectorReviewMessage(state);
+        renderPanel(); renderControls();
+        $('#vector-decision')?.focus({ preventScroll: true });
+      }
+      if (target.id === 'vector-record') {
+        const index = Number(target.value);
+        if (Number.isInteger(index) && state.results[index]) { state.vectorSelected = index; renderPanel(); renderControls(); }
+      }
+    }
+    if (current().scene === 'amt130') {
+      const state = session(), target = event.target;
+      if (target.id === 'amt-scenario' && state.stage === 0 && !state.running) {
+        const value = Number(target.value);
+        if (Number.isInteger(value) && value >= 0 && value <= 2) { state.parameter = value; renderPanel(); renderScene(); }
+      }
+      if (['amt-consent', 'amt-review'].includes(target.id) && state.stage === 0 && !state.running) {
+        state[target.id === 'amt-consent' ? 'amtConsent' : 'amtReview'] = target.checked;
+        renderControls();
+      }
+      if (target.id === 'amt-record') {
+        const index = Number(target.value);
+        if (Number.isInteger(index) && state.results[index]) { state.amtSelected = index; renderPanel(); renderControls(); }
+      }
+      if (target.id === 'amt-conclusion') {
+        const row = selectedAMTRecord(state);
+        if (row && !row.unblinded) {
+          row.analysisChoice = AMT_INTERPRETATIONS.some(([value]) => value === target.value) ? target.value : null;
+          $('#amt-unblind').disabled = !row.analysisChoice;
+        }
+      }
+    }
     if (event.target.id === 'aaq-filter') { group = event.target.value; renderCatalogue(); }
   });
   host.addEventListener('input', event => {
@@ -335,21 +458,47 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
     const target = event.target.closest('button');
     if (!target) return;
     if (target.dataset.practical) select(target.dataset.practical);
-    if (target.dataset.panel) { panel = target.dataset.panel; renderPanel(); }
+    if (current().scene === 'amt130vector') {
+      const state = session();
+      if (target.id === 'vector-check-design' && state.stage === 0 && !state.running) {
+        state.vectorDesignChecked = vectorDesignValid(state);
+        state.vectorDesignFeedback = state.vectorDesignChecked
+          ? 'Correct. AAV5 carries DNA encoding an artificial microRNA. Start the DNA-cassette animation below the bench.'
+          : 'Reconsider: AMT-130 uses AAV5, not adenovirus. Its payload is DNA encoding microRNA; it does not deliver free microRNA or repair the HTT mutation.';
+        state.status = state.vectorDesignChecked ? 'Design checked. Select Assemble the DNA cassette to start the animation.' : vectorReviewMessage(state);
+        renderPanel(); renderControls();
+        if (state.vectorDesignChecked) $('#aaq-primary').focus({ preventScroll: true });
+      }
+      if (target.id === 'vector-check-decision' && state.stage === 4 && !state.running) {
+        state.vectorDecisionChecked = vectorDecisionValid(state);
+        state.vectorDecisionFeedback = state.vectorDecisionChecked
+          ? state.parameter === 0 ? 'Correct: all four fictional checks support continuing this teaching model. They do not establish safety, efficacy or clinical release.' : 'Correct: hold and investigate the flagged evidence. Next, explore the reference mechanism for a correctly made vector, not the held batch.'
+          : state.parameter === 0 ? 'All four observations meet the criteria in this classroom model. Continuing the model is appropriate; real clinical release needs far more evidence.' : 'A flagged check cannot be cancelled out by the other checks. Hold this teaching batch and investigate the concern.';
+        state.status = state.vectorDecisionChecked ? 'Judgement checked. Select Follow the reference mechanism to start the next animation.' : vectorReviewMessage(state);
+        renderPanel(); renderControls();
+        if (state.vectorDecisionChecked) $('#aaq-primary').focus({ preventScroll: true });
+      }
+    }
+    if (target.dataset.panel) { panel = target.dataset.panel; renderPanel(); renderControls(); }
     if (target.dataset.step !== undefined) {
+      if (['amt130', 'amt130vector'].includes(current().scene)) return;
       const state = session(), step = Number(target.dataset.step);
       Object.assign(state, { stage: step, progress: 0, running: false, completed: false, result: step === 3 ? calculateAAQResult(current(), state.parameter, state.trialIndex) : null, status: `Step ${step + 1} setup preview. ${current().steps[step].detail}` });
       renderPanel(); renderControls(); renderScene();
     }
     if (target.dataset.answer !== undefined) { session().answer = Number(target.dataset.answer); renderPanel(); }
     if (target.dataset.dnaGeneration !== undefined) { session().dnaGeneration = Number(target.dataset.dnaGeneration); renderPanel(); }
+    if (target.id === 'amt-unblind' && current().scene === 'amt130') {
+      const row = selectedAMTRecord(session());
+      if (row?.analysisChoice && !row.unblinded) { row.unblinded = true; renderPanel(); }
+    }
     if (target.id === 'aaq-primary') startStep();
     if (target.id === 'aaq-repeat') repeat();
-    if (target.id === 'aaq-reset') { sessions.delete(selected); panel = 'method'; render(); }
+    if (target.id === 'aaq-reset') { sessions.delete(selected); panel = 'method'; lastRenderedPanel = ''; render(); }
     if (target.id === 'aaq-export') download();
     if (target.id === 'aaq-unknown') { session().unknown = true; renderPanel(); }
     if (target.id === 'aaq-assessment') { panel = panel === 'evaluate' ? 'method' : 'evaluate'; renderPanel(); }
-    if (target.id === 'aaq-focus') { focus = !focus; root.classList.toggle('aaq-focused', focus); target.classList.toggle('is-active', focus); target.textContent = focus ? 'EXIT FOCUS ⛶' : 'FOCUS MODE ⛶'; resizeScene(); }
+    if (target.id === 'aaq-focus') { focus = !focus; root.classList.toggle('aaq-focused', focus); target.classList.toggle('is-active', focus); target.textContent = focus ? 'EXIT FOCUS ⛶' : 'FOCUS MODE ⛶'; renderControls(); resizeScene(); }
     if (target.id === 'aaq-share-link') {
       const linkPath = target.dataset.link || (selected === 'aaq-meselson-stahl' ? '/meselson-stahl' : `/?course=aaq&practical=${selected}`);
       const fullUrl = new URL(linkPath, window.location.href).href;
@@ -371,10 +520,10 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
   // Keep keystrokes used in form controls away from the legacy canvas shortcuts.
   host.addEventListener('keydown', event => { if (event.target.matches('input,select,textarea')) event.stopPropagation(); });
   document.addEventListener('keydown', event => {
-    if (course === 'aaq' && event.key === 'Escape' && focus) { focus = false; root.classList.remove('aaq-focused'); $('#aaq-focus').classList.remove('is-active'); $('#aaq-focus').textContent = 'FOCUS MODE ⛶'; resizeScene(); }
+    if (course === 'aaq' && event.key === 'Escape' && focus) { focus = false; root.classList.remove('aaq-focused'); $('#aaq-focus').classList.remove('is-active'); $('#aaq-focus').textContent = 'FOCUS MODE ⛶'; renderControls(); resizeScene(); }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (raf) cancelAnimationFrame(raf); raf = 0; } else schedule(); });
-  const api = { setCourse, syncViewport, select, getState: () => ({ course, selected, practical: current(), panel, focus, renderer: renderer ? 'Three.js' : 'loading', animation: current().scene === 'meselson' ? renderer?.root.userData.meselsonMotion ?? null : null, ...JSON.parse(JSON.stringify(session())) }), advanceTime: milliseconds => { for (let remaining = milliseconds; remaining > 0; remaining -= 16.67) advance(Math.min(16.67, remaining) / 1000); renderScene(); }, active: () => course === 'aaq' };
+  const api = { setCourse, syncViewport, select, getState: () => ({ course, selected, practical: current(), panel, focus, renderer: renderer ? 'Three.js' : 'loading', animation: current().scene === 'amt130vector' ? renderer?.root.userData.vectorMotion ?? null : current().scene === 'meselson' ? renderer?.root.userData.meselsonMotion ?? null : current().scene === 'amt130' ? renderer?.root.userData.amt130Motion ?? null : null, ...JSON.parse(JSON.stringify(session())) }), advanceTime: milliseconds => { for (let remaining = milliseconds; remaining > 0; remaining -= 16.67) advance(Math.min(16.67, remaining) / 1000); renderScene(); }, active: () => course === 'aaq' };
   window.__aaq = api;
   syncViewport();
   const requested = resolveRequestedExperience(window.location);
@@ -383,6 +532,8 @@ export function createCourseExperience({ onCourseChange, getViewport, isGCSEFocu
       selected = requested.practicalId;
     }
     setCourse('aaq');
+    const selectedCard = $('#aaq-catalogue').querySelector(`[data-practical="${selected}"]`);
+    if (selectedCard) $('#aaq-catalogue').scrollTop = Math.max(0, selectedCard.offsetTop - $('#aaq-catalogue').offsetTop - 20);
   }
   window.addEventListener('hashchange', () => {
     const update = resolveRequestedExperience(window.location);

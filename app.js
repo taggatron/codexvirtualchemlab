@@ -1,9 +1,12 @@
 import { drawThermalBenchScene } from './thermalview.js?v=20260908-4';
-import * as assessment from './assessment.js?v=20260916-1';
+import * as assessment from './assessment.js?v=20261022-1';
 import { createAssessmentUI } from './assessment-ui.js?v=20260916-1';
 import { serializeAssembly } from './assessment-assembly.js?v=20260916-1';
 let assessmentExperience = null;
-import { createCourseExperience } from './aaq.js?v=20260928-2';
+import { createCourseExperience } from './aaq.js?v=20261031-2';
+import { createMotorExperience } from './motor-effect.js?v=20261022-1';
+import { createMotorState, advanceMotor } from './motor-effect-model.js?v=20261022-1';
+let motorExperience = null;
 let courseExperience = null;
 const canvas = document.getElementById('lab'), visibleCtx = canvas.getContext('2d'), buffer = document.createElement('canvas'), webglCanvas = document.getElementById('webgl');
 
@@ -22,7 +25,7 @@ class DeferredLabRenderer {
     if (this.preloadTimer) clearTimeout(this.preloadTimer);
     if (this.idleHandle && 'cancelIdleCallback' in window) cancelIdleCallback(this.idleHandle);
     this.preloadTimer = 0; this.idleHandle = 0;
-    this.loading = import(`./lab3d.js?v=20260916-agar-tools-1`).then(({ LabRenderer3D }) => {
+    this.loading = import(`./lab3d.js?v=20261022-1`).then(({ LabRenderer3D }) => {
       const renderer = new LabRenderer3D(this.canvas);
       renderer.signature = this.pendingSignature;
       this.impl = renderer;
@@ -99,6 +102,7 @@ const practicals = [
   { id: 'shoretransect', subject: 'biology', icon: '≋', color: '#297f86', title: 'Rocky-shore belt transect', sub: 'Strata & species zonation', objective: 'Compare organism distribution through upper, middle and lower shore strata using a belt transect.', eq: '% cover = occupied grid squares ÷ total grid squares × 100', word: 'systematic quadrats along a shore gradient reveal changes in abundance and percentage cover', steps: ['Lay a belt transect from the upper shore towards the low-water mark', 'Place equal-area quadrats at fixed 2 m intervals in each shore stratum', 'Identify organisms and estimate percentage cover using the grid', 'Record six stations and compare zonation with distance down the shore'], gear: ['10 m tape measure', '1 m² gridded quadrat', 'Species identification key', 'Tide table + tally sheet'], reactants: ['Barnacles and limpets', 'Brown seaweed', 'Rock-pool habitat'] },
   { id: 'ripple', subject: 'physics', icon: '∿', color: '#1687ad', title: 'Wave speed in a ripple tank', sub: 'v = fλ water waves', objective: 'Measure water-wave speed from frequency and wavelength in a level ripple tank.', eq: 'v = fλ', word: 'wave speed (m s⁻¹) = frequency (Hz) × wavelength (m)', steps: ['Check that the ripple tank contains shallow water of constant depth and is level', 'Drive the straight dipper at a known frequency to produce plane wavefronts', 'Synchronise the strobe and measure the distance across ten wavelengths', 'Divide by ten, convert to metres, calculate v = fλ and repeat at five frequencies'], gear: ['Transparent ripple tank + levelling feet', 'Straight dipper + vibration motor', 'Signal generator + LED strobe', 'Metric ruler + depth gauge'], reactants: ['Shallow water at constant depth', 'Plane water wavefronts', 'Foam wave absorber'] },
   { id: 'newton2', subject: 'physics', icon: '⚡', color: '#0288d1', title: 'Newton’s 2nd Law', sub: 'F = m × a acceleration', objective: 'Investigate how trolley acceleration depends on applied force and mass using light gates.', eq: 'F = m × a   ⇒   a = F / m', word: 'accelerating force (N) = mass (kg) × acceleration (m s⁻²)', steps: ['Set hanging force (0.1 N - 0.5 N)', 'Position Light Gate 1 and Light Gate 2 on elevated track', 'Release trolley down the ramp', 'Automatic acceleration graph plotting'], gear: ['Elevated track & pulley', 'Rounded trolley + card', '2 × gates + shared logger', 'Hanging mass hanger'], reactants: ['Accelerating force (0.1 N - 0.5 N)', 'Constant trolley mass (1.0 kg)'] },
+  { id: 'motoreffect', subject: 'physics', icon: '↟', color: '#4361b3', title: 'Motor effect', sub: 'Current, coil length & field', objective: 'Measure how current, active wire length and magnetic field affect force.', eq: 'F = B × I × L', word: 'force = magnetic field × current × active length', steps: ['Choose one variable and fix the other two', 'Switch on and wait for the sensor to settle', 'Record force at five or more settings', 'Plot force and evaluate the relationship'], gear: ['Regulated DC power supply', 'Ammeter', 'Insulated wire coil', 'Clamp stand', 'Adjustable magnet', 'Force sensor + data logger'], reactants: ['Current: 0–5 A', 'Active wire: 5 cm per turn', 'Magnetic field: 0–0.50 T'] },
   { id: 'electromagnet', subject: 'physics', icon: '🧲', color: '#4361b3', title: 'Electromagnet strength', sub: 'Coil turns & paper clips', objective: 'Investigate how the number of wire turns around an iron core affects electromagnet strength.', eq: 'magnetic field strength B ∝ number of turns N × current I', word: 'more insulated-wire turns produce a stronger magnetic field when current is controlled', steps: ['Use 10 turns around the same iron core', 'Close the switch and lower the core', 'Lift and count the paper clips attracted', 'Repeat up to 50 turns and plot the result'], gear: ['Soft-iron core + coil', '3 V DC power supply', 'Push switch', 'Paper clips + tray'], reactants: ['10–50 insulated-wire turns', 'Constant 3 V supply', 'Identical steel paper clips'] },
   { id: 'convection', subject: 'physics', icon: '↻', color: '#ef7f3b', title: 'Convection currents', sub: 'Visible heat flow in water', objective: 'Visualise convection in water as an orange tracer circulates through a heated glass convection tube.', eq: 'density ρ decreases as temperature rises   ⇒   warm water rises', word: 'heated water expands and rises; cooler, denser water sinks to replace it', steps: ['Add one orange tracer crystal', 'Heat one lower corner gently', 'Watch warm coloured water rise', 'Trace the complete convection current'], gear: ['Glass convection tube', 'Clamp stand', 'Bunsen burner', 'Heatproof mat'], reactants: ['Water', 'Potassium dichromate tracer (simulation only)'] },
   { id: 'conduction', subject: 'physics', icon: '≋', color: '#b46b36', title: 'Conduction in metals', sub: 'Waxed drawing-pin race', objective: 'Compare thermal conduction along metal rods by timing when waxed drawing pins fall.', eq: 'energy transfer rate = kAΔT / L', word: 'vibrating particles and mobile electrons transfer thermal energy along the metal', steps: ['Attach pins with equal wax blobs', 'Heat equal rod ends together', 'Observe each wax blob soften', 'Record the order and fall times'], gear: ['Copper, aluminium & steel rods', 'Drawing pins + wax', 'Clamp stand', 'Bunsen burner'], reactants: ['Identical wax blobs', 'Equal-length metal rods'] },
@@ -440,6 +444,16 @@ const practicalEvaluations = {
       'Keep total mass constant when varying force by transferring masses from trolley to mass hanger.'
     ]
   },
+  motoreffect: {
+    iv: 'Choose current I (A), active conductor length L = N × 0.050 m, or magnetic flux density B (T).',
+    dv: 'Signed magnetic force on the conductor (N), measured by a calibrated, tared force sensor.',
+    cvs: 'Keep the other two variables, current direction, conductor angle (90° to the field), active span per turn, magnet gap and alignment constant. Re-zero the sensor for each coil.',
+    improvements: [
+      'Use a regulated supply and ammeter to hold current constant as coil resistance changes; switch off between real trials to limit heating.',
+      'Zero the force sensor with current off after changing the coil. Read only after the sensor settles, and repeat real measurements to estimate uncertainty.',
+      'Keep only the lower horizontal conductors in the uniform field; the return wires must stay outside. Plot force against current, active length or field with the other two fixed. Ideal simulated repeats have no scatter.'
+    ]
+  },
   electromagnet: {
     iv: 'Number of insulated-copper-wire turns around the soft-iron core (10, 20, 30, 40 or 50)',
     dv: 'Electromagnet strength, measured as the number of identical steel paper clips lifted',
@@ -617,6 +631,7 @@ const freeReactionRules = [
   { id: 'lime-co2', reactants: ['lime', 'CO₂'], symbol: 'Ca(OH)₂(aq) + CO₂(g) → CaCO₃(s) + H₂O(l)', word: 'limewater + carbon dioxide → calcium carbonate + water', kind: 'precipitate', precipitate: true, product: 'milky calcium carbonate', productColor: 0xe8e6d9, duration: 3 }
 ];
 const state = { selected: 0, subject: 'chemistry', subjectTabX: 149, subjectTabW: 114, sidebarScroll: { chemistry: 0, biology: 0, physics: 0 }, running: false, complete: false, temp: 20, ph: 7, time: 0, volume: 0, progress: 0, tab: 'equipment', graphModal: false, evaluationModal: false, assessmentMode: false, assessmentSession: null, focusMode: false, methodDropdown: false, methodStepSelection: null, reactantSafety: null, points: [], hover: null, drag: null, pour: null, burner: false, coolingWater: false, particles: [], layout: null, flamePhase: 0, transferred: 0, workspace: [], nextItem: 1, dose: null, reaction: null, massStage: 0, massLidOn: true, massTransfer: null, massBefore: 4.01, massAfter: null, hydrogenStage: 0, hydrogenTimer: 0, hydrogenAudioPlayed: false, hydrogenGas: 0, saltsStage: 0, saltsTimer: 0, chromSelectedDye: null, electroRecorded: false, electroWeighing: false, electroWeighTimer: 0, titrationStage: 0, titrationVolume: 0, titrationDropTimer: 0, titrationDrops: 0, titrationIndicator: false, titrationIndicatorTimer: 0, titrationRecorded: false, ratesStage: 0, ratesStageTimer: 0, ratesTrialIndex: 0, ratesTargetTemp: 20, ratesBathTemp: 20, ratesConditioning: false, ratesResults: [], thermiteTimer: 0, thermiteAudioPlayed: false, displacementStage: 0, displacementTimer: 0, displacementRecorded: false, flameTestStage: 0, flameTestTimer: 0, flameTestSalt: 0, flameTestTested: [], starchStage: 0, starchTimer: 0, lipaseStage: 0, lipaseTimer: 0, lipaseTrialIndex: 0, lipaseTargetTemp: 20, lipaseBathTemp: 20, lipaseConditioning: false, lipaseResults: [], respirationStage: 0, respirationTimer: 0, respirationResults: [], osmosisStage: 0, osmosisTimer: 0, osmosisTrialIndex: 0, osmosisConcentration: 0, osmosisResults: [], potometerStage: 0, potometerTimer: 0, potometerTrialIndex: 0, potometerWindSpeed: 0, potometerBubbleMm: 0, potometerResults: [], pondweedDistance: 20, pondweedLampOn: true, pondweedTimer: 0, pondweedBubbles: 0, pondweedResults: [], quadratStage: 0, quadratTimer: 0, quadratSampleIndex: 0, quadratCurrentCount: 0, quadratResults: [], quadratCameraView: 'perspective', quadratShowGrid: false, captureStage: 0, captureTimer: 0, captureFirstCatch: 16, captureSecondCatch: 20, captureRecaptured: 6, meadowWindClock: 0, transectStage: 0, transectTimer: 0, transectStationIndex: 0, transectDistanceM: 0, transectCurrentObservation: null, transectResults: [], shoreTideClock: 0, shoreTideProgress: 0, rippleStage: 0, rippleTimer: 0, rippleTrialIndex: 0, rippleFrequencyHz: 4, rippleTenWavelengthCm: 0, rippleWavelengthCm: 0, rippleSpeedMs: 0, rippleResults: [], rippleWaveClock: 0, newtonForce: 0.2, newtonMass: 1.0, newtonPos: 0, newtonVel: 0, newtonAcc: 0.2, newtonTimer: 0, newtonRunning: false, newtonGate1Time: null, newtonGate2Time: null, newtonGate1Velocity: null, newtonGate2Velocity: null, newtonResults: [], electromagnetStage: 0, electromagnetTimer: 0, electromagnetTrialIndex: 0, electromagnetTurns: 10, electromagnetClips: 0, electromagnetResults: [], convectionStage: 0, convectionTimer: 0, conductionStage: 0, conductionTimer: 0, thermalStage: 0, thermalTimer: 0, thermalCaptured: false, densityStage: 0, densitySample: 0, densityTimer: 0, densityRecorded: false, densityResults: [], hookeStage: 0, hookeTimer: 0, hookeTrialIndex: 0, hookeForceN: 0, hookeResults: [], shcStage: 0, shcTimer: 0, shcEnergyJ: 0, shcTemperatureC: 20, shcResults: [], wireStage: 0, wireTimer: 0, wireTrialIndex: 0, wireLengthCm: 20, wireVoltageV: 1.5, wireResults: [], fieldStage: 0, fieldTimer: 0, fieldConfigIndex: 0, fieldResults: [], nuclearStage: 0, nuclearTimer: 0, nuclearSource: 0, nuclearPreviousSource: 0, nuclearSourceTransition: 1, nuclearAbsorber: 0, nuclearCount: 0, nuclearAnimAbsorber: 0, nuclearAnimProgress: 1, nuclearResults: [], nuclearPulseClock: 0 };
+state.motor = createMotorState();
 state.shcMaterial = 'aluminium';
 Object.assign(state, { transformationStage: 0, transformationTimer: 0, transformationResults: [] });
 Object.assign(state, { antibioticStage: 0, antibioticTimer: 0, antibioticResults: [], antibioticMeasuredIndex: -1 });
@@ -1581,6 +1596,8 @@ function main() {
   if (state.focusMode) drawFocusModeTopBar(p);
   if (shoreScene) rr(x + 8, benchY + 18, w - 16, 86, 12, 'rgba(5,31,45,.78)', 'rgba(116,221,226,.28)');
   else if (meadowScene) rr(x + 8, benchY + 18, w - 16, 86, 12, 'rgba(12,43,24,.8)', 'rgba(164,224,137,.3)');
+  // The motor practical has native controls and a signed force readout.
+  if (p.id === 'motoreffect') return;
   // controls
   if (p.id === 'alkali') {
     drawAlkaliControls(x, benchY);
@@ -1925,6 +1942,7 @@ function drawGraphExpandButton(panelX, panelWidth) {
   hit('open-graph-modal', x, y, w, h);
 }
 function rightbar() {
+  if (practicals[state.selected]?.id === 'motoreffect') return;
   if (state.focusMode) return;
   const R = Math.max(260, Math.min(330, W * .23)), x = W - R, p = practicals[state.selected], dragLab = p.id === 'rates' || p.id === 'temp';
   rightSidebarLayoutSnapshot = null;
@@ -3333,6 +3351,7 @@ function drawHookeFocusModal() {
 }
 function idDp(max) { return max < 10 ? 1 : 0 }
 function draw(skipWebGL = false) {
+  motorExperience?.sync();
   courseExperience?.syncViewport();
   assessmentExperience?.sync();
   if (state.course === 'aaq') return;
@@ -4452,7 +4471,7 @@ canvas.addEventListener('pointerdown', e => {
   else if (r.id === 'workspace-item') { const it = state.workspace.find(a => a.uid === r.data); if (it) { const anchor = workspaceScreenAnchor(it); state.drag = { kind: 'workspace', uid: it.uid, x: point.x, y: point.y, startX: point.x, startY: point.y, dx: point.x - anchor.x, dy: point.y - anchor.y, moved: false, snapUid: null, phTargetUid: null, origin: { x: it.x, y: it.y, snappedTo: it.snappedTo || null, attachedTo: it.attachedTo || null } }; canvas.setPointerCapture?.(e.pointerId) } }
   else if (r.id === 'practical-evaluation') { state.graphModal = false; state.evaluationModal = true; draw(); }
   else if (r.id === 'close-evaluation-modal') { state.evaluationModal = false; draw(); }
-  else if (r.id === 'open-graph-modal') { state.evaluationModal = false; state.graphModal = true; draw(); }
+  else if (r.id === 'open-graph-modal') { if (practicals[state.selected].id === 'motoreffect') { motorExperience?.showTab('results'); return; } state.evaluationModal = false; state.graphModal = true; draw(); }
   else if (r.id === 'close-graph-modal') { state.graphModal = false; draw(); }
   else if (r.id === 'graph-modal-body') return;
   else if (r.id === 'close-reactant-safety-modal') { state.reactantSafety = null; draw(); }
@@ -4462,7 +4481,7 @@ canvas.addEventListener('pointerdown', e => {
   else if (r.id === 'toggle-focus-mode') { state.focusMode = !state.focusMode; state.methodDropdown = false; draw(); }
   else if (r.id === 'toggle-quadrat-view') { state.quadratCameraView = state.quadratCameraView === 'birdseye' ? 'perspective' : 'birdseye'; state.toast = state.quadratCameraView === 'birdseye' ? 'Bird\'s-eye view: looking straight down over the sampling grid.' : 'Perspective view restored.'; draw(); }
   else if (r.id === 'toggle-quadrat-grid') { state.quadratShowGrid = !state.quadratShowGrid; draw(); }
-  else if (r.id === 'toggle-method-dropdown') { state.methodDropdown = !state.methodDropdown; draw(); }
+  else if (r.id === 'toggle-method-dropdown') { if (practicals[state.selected].id === 'motoreffect') { motorExperience?.showTab('method'); return; } state.methodDropdown = !state.methodDropdown; draw(); }
   else if (r.id === 'method-step') seekMethodStep(r.data?.index);
   else if (r.id === 'method-dropdown-body') return;
   else if (r.id === 'reagent' && !state.pour) { state.drag = { kind: 'HCl(aq)', x: point.x, y: point.y, startX: point.x, startY: point.y }; canvas.setPointerCapture?.(e.pointerId); state.toast = 'Move the flask close to the receiver, then release.'; draw() }
@@ -4549,6 +4568,12 @@ function update(dt, skipDraw = false) {
   if (state.course === 'aaq' || state.assessmentMode) return;
   state.flamePhase += dt * 3.4;
   const id = practicals[state.selected].id, free = id === 'free', heatLinks = free ? workspaceHeatLinks() : [], heated = new Set(heatLinks.map(link => link.beaker.uid)), reactionAnimating = free && state.reaction && !state.reaction.complete;
+  if (id === 'motoreffect') {
+    const changed = advanceMotor(state.motor, dt);
+    state.running = state.motor.settling > 0;
+    if (!skipDraw && changed) draw();
+    return;
+  }
   const bunsenTransitionFrame = lab3d.advanceBunsenLoad(dt);
   if (free) { let hottest = 20; for (const it of state.workspace) { if (it.type !== 'beaker') continue; it.temperature ??= 20; it.heating = heated.has(it.uid); it.temperature = it.heating ? Math.min(100, it.temperature + dt * 6.5) : Math.max(20, it.temperature - dt * 1.35); hottest = Math.max(hottest, it.temperature) } state.temp = hottest; if (reactionAnimating) updateWorkspaceReaction(dt); else refreshWorkspacePh() }
   let animating = state.running || state.burner || state.coolingWater || state.electroWeighing || bunsenTransitionFrame || lab3d.isTransitioning || state.pour || state.drag || state.massTransfer || reactionAnimating || state.workspace.some(it => it.type === 'bunsen' && it.lit) || heatLinks.length || state.workspace.some(it => it.type === 'beaker' && (it.temperature || 20) > 20.05), activePour = !!state.pour;
@@ -6971,6 +6996,7 @@ assessmentExperience = createAssessmentUI({ state, practicals, assessment, draw 
 courseExperience = createCourseExperience({
   onCourseChange: course => {
     state.course = course;
+    motorExperience?.sync();
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     if (animationTimerId) clearTimeout(animationTimerId);
     animationFrameId = 0;
@@ -6987,6 +7013,33 @@ const renderGCSEState = window.render_game_to_text;
 window.render_game_to_text = () => courseExperience.active()
   ? JSON.stringify({ course: 'OCR AAQ Human Biology', ...courseExperience.getState(), controls: ['Qualification dropdown', 'Method steps', 'Condition slider', 'Primary action', 'NEW TRIAL', 'RESULTS', 'EVALUATE', 'F fullscreen'] })
   : JSON.stringify({ ...JSON.parse(renderGCSEState()), course: 'OCR GCSE Combined Science' });
+motorExperience = createMotorExperience({
+  state, practicals, draw,
+  getViewport: () => ({ width: W, height: H, scale: UI_SCALE, portrait: portraitPromptVisible }),
+  evaluate: () => { state.evaluationModal = true; draw(); }
+});
+const renderBeforeMotor = window.render_game_to_text;
+window.render_game_to_text = () => {
+  const payload = JSON.parse(renderBeforeMotor());
+  if (state.course !== 'aaq' && practicals[state.selected]?.id === 'motoreffect') {
+    payload.tab = motorExperience.getState().tab;
+    payload.controls = ['Investigation variable', 'Current slider', 'Coil turns slider', 'Magnetic field slider', 'Switch on/off', 'Record reading', 'Reverse current', 'New series', 'Method', 'Results', 'Download all results (CSV)', 'Reset', 'F fullscreen'];
+    payload.guidance = document.getElementById('motor-message').textContent;
+    const graphVariable = state.motor.results.find(row => row.series === motorExperience.getState().viewed_series)?.variable || state.motor.variable;
+    payload.graph_axes = { x: graphVariable === 'turns' ? 'active conductor length / m' : graphVariable === 'field' ? 'magnetic flux density / T' : 'current / A', y: 'force on conductor / N' };
+    payload.graph_readings = state.motor.results.filter(row => row.series === motorExperience.getState().viewed_series).length;
+    payload.results_columns = ['Current / A', 'Turns', 'Active length / m', 'Magnetic field / T', 'Force / N'];
+    payload.reactant_interaction = null;
+    payload.practical_evaluation = { ready: true, button_label: 'Evaluate this investigation', open: !!state.evaluationModal };
+    payload.motor_effect = { ...state.motor, ...motorExperience.getState(), active_length_m: state.motor.turns * .05, force_units: 'N', positive_force_direction: 'upwards', model: 'F = B I N × 0.050 m; return wires outside field', scene: lab3d.impl?.dynamic.find(item => item.kind === 'motorEffect')?.getState?.() || null };
+  }
+  return JSON.stringify(payload);
+};
+const requestedMotor = new URLSearchParams(location.search).get('practical');
+if (['motoreffect', 'motor-effect'].includes(requestedMotor)) {
+  state.selected = practicals.findIndex(practical => practical.id === 'motoreffect');
+  state.subject = 'physics';
+}
 // Shareable local assessment links open the selected practical directly.
 const requestedAssessment = new URLSearchParams(location.search).get('assessment');
 const requestedAssessmentIndex = practicals.findIndex(practical => practical.id === requestedAssessment && practical.id !== 'free');
