@@ -47,7 +47,7 @@ All readings are synthetic and deterministic. Several use real relationships (pe
 | `catalog.js` | Qualifications, tabs and the 19 practical definitions |
 | `models.js` | Deterministic calculation for each practical |
 | `scene.js`, `scene-kit.js` | Three.js stage, orbit controls, shared geometry helpers |
-| `scene-hair.js`, `scene-beauty.js` | The 3D equipment scene for each practical |
+| `scene-hair.js`, `scene-beauty-a.js`, `scene-beauty-b.js` | The 3D equipment scene for each practical |
 | `app.js` | UI, state, persistence, CSV export |
 | `server.mjs` | Compressed static server for local use |
 | `qa_models.mjs`, `qa_browser.mjs` | Tests |

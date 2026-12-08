@@ -227,11 +227,10 @@ export function buildConsult() {
   const panelMat = plastic(0xf1eee8, { rough: 0.5, clearcoat: 0.25 });
   roundedBox(group, 7.7, 3.5, 0.12, 0.05, panelMat, [0.35, 1.75, -0.86]);
   for (const fx of [-3.1, 3.7]) roundedBox(group, 0.5, 0.22, 0.7, 0.04, M.steelDark, [fx, 0.11, -0.7]);
-  const rulerLen = 3.6, zeroOff = 0.7, rulerTex = rulerTexture(rulerLen, zeroOff), rx0 = x0 + base - zeroOff, rz = 1.1, ry = 0.82;
+  const rulerLen = 2.85, zeroOff = 0.45, rulerTex = rulerTexture(rulerLen, zeroOff), rx0 = x0 + base - zeroOff, rz = 1.08, ry = 0.48;
   const rulerMat = metalMat(0xffffff, { brushed: true, map: rulerTex, rough: 0.34 });
-  add(group, slabGeometry(rulerLen, 0.62, 0.035, 0.012), rulerMat, [rx0 + rulerLen / 2, ry, rz]).castShadow = true;
-  for (const fx of [rx0 + 0.25, rx0 + rulerLen - 0.25]) { roundedBox(group, 0.45, 0.07, 0.36, 0.025, M.steelDark, [fx, 0.065, rz]); roundedBox(group, 0.12, 0.3, 0.06, 0.02, M.steelDark, [fx, 0.22, rz - 0.01]); }
-  for (let i = 0; i <= 3; i++) { const lab = makeLabel(`${i * 15}%`, { width: 0.7 }); lab.position.set(x0 + base + i * 15 * 0.04, 0.2, rz + 0.62); group.add(lab); }
+  add(group, slabGeometry(rulerLen, 0.56, 0.035, 0.012), rulerMat, [rx0 + rulerLen / 2, ry, rz]).castShadow = true;
+  for (const fx of [rx0 + 0.25, rx0 + rulerLen - 0.25]) { roundedBox(group, 0.4, 0.07, 0.34, 0.025, M.steelDark, [fx, 0.04, rz]); roundedBox(group, 0.1, 0.26, 0.06, 0.02, M.steelDark, [fx, 0.18, rz - 0.01]); }
 
   // peripheral props: client record clipboard, petri dish of spare strands, fine-tooth comb, spray
   const cb = grp(group, [-2.5, 0.0, 1.35], [0, 0.12, 0]);
@@ -601,98 +600,246 @@ export function buildCut() {
     },
   };
 }
-import { glassMat } from './scene-kit.js';
-const STEEL = 0xa9b3ba, CREAM = 0xf7efe3;
-function bench(group, w = 9, d = 4.2) { box(group, w, 0.3, d, mat(0xdcc7aa, { rough: 0.8 }), [0, -0.15, 0]); }
 // ─────────────────────────────────────────── Style & finish: heated tool
 export function buildStyle() {
   const group = new THREE.Group();
-  bench(group, 9, 4);
-  box(group, 5.2, 0.12, 2.2, mat(0x3a3330, { rough: 0.9 }), [0, 0.06, 0]);
-  const barrelMat = mat(0x555555, { metal: 0.5, rough: 0.3 });
-  cylinder(group, 0.5, 0.5, 3.4, barrelMat, [0, 2.2, 0], [0, 0, Math.PI / 2], 36);
-  box(group, 1.7, 0.38, 0.5, mat(0x2a2320), [-2.55, 2.2, 0]);
-  const gauge = makeGauge({ radius: 0.7 }); gauge.position.set(3.4, 3.0, 0.8); group.add(gauge);
-  const label = makeLabel('', { width: 1.9 }); label.position.set(3.4, 4.1, 0.8); group.add(label);
-  const label2 = makeLabel('', { width: 2.9 }); label2.position.set(0, 4.6, 0); group.add(label2);
-  const strandMat = mat(HAIR, { rough: 0.5 });
-  const meshes = [-0.6, -0.2, 0.2, 0.6].map(z => { const m = new THREE.Mesh(new THREE.BufferGeometry(), strandMat); m.castShadow = true; m.userData.z = z; group.add(m); return m; });
-  const rings = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.025, 8, 24), new THREE.MeshBasicMaterial({ color: 0xff9a4a, transparent: true, opacity: 0.4 })); m.rotation.y = Math.PI / 2; group.add(m); return m; });
-  const root = new THREE.Color(HAIR), burnt = new THREE.Color(0x2a1d14), straight = new THREE.Color(HAIR);
+  makeBench(group, { w: 9, d: 4.4 });
+  const M = baseMats();
+
+  // Ribbed silicone heat-protection mat on the bench
+  const matBase = roundedBox(group, 5.4, 0.10, 2.35, 0.04, rubber(0x282628, { rough: 0.9 }), [0, 0.05, 0.05]);
+  matBase.receiveShadow = true;
+  const ribs = [];
+  for (let i = -9; i <= 9; i++) ribs.push([0.06, 0.025, 2.05, i * 0.25, 0.108, 0.05]);
+  add(group, mergedBoxes(ribs), rubber(0x363438, { rough: 0.88 }));
+
+  // Professional ceramic-barrel curling tong resting above the heat mat
+  const tong = grp(group, [-0.25, 2.1, 0]);
+  const barrelMat = mat(0x745f57, { metal: 0.38, rough: 0.22, clearcoat: 0.9, ccRough: 0.08 });
+  cylinder(tong, 0.44, 0.44, 3.15, barrelMat, [0.15, 0, 0], [0, 0, Math.PI / 2], 44);
+  // Cool-tip insulated nose cap
+  lathe(tong, [[0.44, 0], [0.43, 0.12], [0.36, 0.24], [0.18, 0.34], [0.001, 0.36]], M.blackRubber, [1.72, 0, 0], [0, 0, -Math.PI / 2], 36, true);
+  // Chrome collar & heat-guard ring
+  cylinder(tong, 0.47, 0.46, 0.16, M.polished, [-1.45, 0, 0], [0, 0, Math.PI / 2], 40);
+  // Spring-loaded chrome styling clamp along the lower-front side of the barrel
+  const clampBar = roundedBox(tong, 2.75, 0.10, 0.26, 0.04, M.polished, [0.12, -0.50, 0.10]);
+  clampBar.rotation.x = 0.22;
+  roundedBox(tong, 0.55, 0.14, 0.28, 0.05, M.blackRubber, [-1.48, -0.52, 0.14], [0.22, 0, 0.25]); // thumb lever
+  cylinder(tong, 0.04, 0.04, 0.32, M.steelDark, [-1.20, -0.46, 0.12], [Math.PI / 2, 0, 0], 12);     // hinge pin
+  // Sculpted ergonomic matte-black handle
+  lathe(tong, [[0.36, 0], [0.42, 0.18], [0.39, 0.65], [0.35, 1.35], [0.38, 1.85], [0.32, 2.1], [0.18, 2.2]], M.blackRubber, [-1.52, 0, 0], [0, 0, Math.PI / 2], 36, true);
+  // Silver accent ring & glowing LED status indicator on handle
+  cylinder(tong, 0.415, 0.415, 0.05, M.polished, [-2.15, 0, 0], [0, 0, Math.PI / 2], 32);
+  const ledMat = mat(0xff5522, { emissive: 0xff4411, ei: 1.4, rough: 0.2 });
+  sphere(tong, 0.055, ledMat, [-2.42, 0.34, 0.14], [1, 0.5, 1], 14);
+  // Swivel cord boot & power cable draping cleanly onto the bench
+  cylinder(tong, 0.13, 0.18, 0.38, M.blackPlastic, [-3.72, 0, 0], [0, 0, Math.PI / 2], 20);
+  tube(group, [[-4.15, 2.1, 0], [-4.55, 1.55, -0.3], [-4.35, 0.55, -0.95], [-3.5, 0.12, -1.45], [-2.2, 0.08, -1.65]], 0.048, M.blackRubber, 44, 10);
+
+  // Heat-protectant spray bottle on left-front & brass sectioning clip on right-front
+  const spray = grp(group, [-3.4, 0, 1.2], [0, 0.45, 0]);
+  lathe(spray, [[0.001, 0], [0.34, 0.01], [0.37, 0.08], [0.37, 1.15], [0.32, 1.32], [0.16, 1.44], [0.16, 1.6]], plastic(0x283038, { rough: 0.22, clearcoat: 0.8 }), [0, 0, 0], undefined, 40);
+  const sprayLab = new THREE.Mesh(new THREE.CylinderGeometry(0.375, 0.375, 0.65, 36, 1, true, -1.15, 2.3), mat(0xffffff, { map: labelTexture(['HEAT SHIELD', '230 °C Protect'], { bg: '#20262c', fg: '#f6efe7', accent: '#d1704b' }), rough: 0.4 }));
+  sprayLab.position.y = 0.65; spray.add(sprayLab);
+  cylinder(spray, 0.17, 0.17, 0.26, M.polished, [0, 1.72, 0], undefined, 24);
+  cylinder(spray, 0.14, 0.14, 0.18, M.blackPlastic, [0, 1.92, 0], undefined, 24);
+
+  // Multi-strand hair ribbon passing smoothly across the heated barrel
+  const strandMat = hairMat(HAIR, { rough: 0.30, clearcoat: 0.55, ccRough: 0.22 });
+  const hairMesh = new THREE.Mesh(new THREE.BufferGeometry(), strandMat);
+  hairMesh.castShadow = true; hairMesh.receiveShadow = true;
+  group.add(hairMesh);
+
+  // Soft rising heat-shimmer wisps
+  const haze = Array.from({ length: 6 }, () => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(), color: 0xffa85a, transparent: true, opacity: 0.28, depthWrite: false }));
+    sp.scale.set(0.9, 0.9, 1); group.add(sp); return sp;
+  });
+
+  const gauge = makeGauge({ radius: 0.72 }); gauge.position.set(3.45, 2.85, 0.65); group.add(gauge);
+  roundedBox(group, 0.26, 2.15, 0.22, 0.04, M.steelDark, [3.45, 1.07, 0.52]);
+  roundedBox(group, 1.0, 0.10, 0.8, 0.04, M.steelDark, [3.45, 0.05, 0.52]);
+  const label = makeLabel('', { width: 1.8 }); label.position.set(3.45, 3.95, 0.65); group.add(label);
+  const label2 = makeLabel('', { width: 3.1 }); label2.position.set(-0.2, 4.45, 0); group.add(label2);
+
+  const straight = new THREE.Color(HAIR), burnt = new THREE.Color(0x281911);
   let key = '';
+  const rSeed = 41;
   return {
     group,
     apply({ x, r }, s, t) {
-      const hold = 100 * (1 - Math.exp(-(x - 80) / 55)) / 100, risk = r.value / 100;
+      const hold = (1 - Math.exp(-(x - 80) / 55)), risk = r.value / 100;
       const heat = clamp((x - 100) / 130);
-      barrelMat.color.copy(colorAt(['#555555', '#c0392b', '#ff7a1a'], heat));
-      barrelMat.emissive.copy(colorAt(['#000000', '#a01810', '#ff6a10'], heat)); barrelMat.emissiveIntensity = 0.9 * (0.15 + 0.85 * s);
-      gauge.userData.set((x - 100) / 130);
+      barrelMat.color.copy(colorAt(['#745f57', '#b64b35', '#e86f28'], heat));
+      barrelMat.emissive.copy(colorAt(['#000000', '#7a1c0e', '#ff5a10'], heat));
+      barrelMat.emissiveIntensity = 0.75 * (0.15 + 0.85 * s);
+      ledMat.emissive.copy(colorAt(['#33a86b', '#f2a52a', '#ff2e1a'], heat));
+      gauge.userData.set(heat);
       label.userData.setText(`${x} °C`);
       label2.userData.setText(s < 0.1 ? 'Heat protection applied' : `Hold ${(hold * 100 * s).toFixed(0)} %  ·  Damage risk ${(r.value * s).toFixed(0)}`);
-      const wave = (1 - hold * s) * 0.55 + 0.02;
+      const wave = (1 - hold * s) * 0.52 + 0.015;
       const k = `${x}|${s.toFixed(2)}`;
       if (k !== key) {
         key = k;
-        meshes.forEach(m => {
-          const z = m.userData.z, pts = [[-3.4, 3.7, z], [-2.0, 3.2, z], [-0.8, 2.78, z], [0, 2.74, z], [0.8, 2.68, z]];
-          for (let i = 1; i <= 6; i++) pts.push([0.8 + i * 0.45, 2.6 - i * 0.3 + wave * Math.sin(i * 1.5 + z * 3) * 0.45, z]);
-          replaceGeometry(m, tubeGeometry(pts, 0.032, 60, 5));
-        });
+        const rr = rng(rSeed), strands = [];
+        for (let i = 0; i < 48; i++) {
+          const z = lerp(-0.62, 0.62, i / 47) + (rr() - 0.5) * 0.03;
+          const ph = rr() * TAU, dz = (rr() - 0.5) * 0.05;
+          const pts = [];
+          for (let j = 0; j <= 16; j++) {
+            const u = j / 16;
+            const px = lerp(-3.2, 3.1, u);
+            let py;
+            if (px < -0.9) py = 2.6 + (px + 0.9) * -0.45 + Math.sin(u * 10 + ph) * 0.04;
+            else if (px < 0.95) py = 2.58 + Math.cos((px / 0.95) * Math.PI * 0.5) * 0.04;
+            else {
+              const d = px - 0.95;
+              py = 2.55 - d * 0.62 + wave * Math.sin(d * 3.8 + ph * 0.45) * 0.42;
+            }
+            pts.push([px, py + (rr() - 0.5) * 0.014, z + dz * u]);
+          }
+          strands.push(pts);
+        }
+        replaceGeometry(hairMesh, hairGeometry(strands, { radius: 0.0095, radial: 3, taper: 0.45, shade: 0.14, seed: rSeed }));
       }
-      strandMat.color.copy(straight).lerp(burnt, risk * s * 0.8);
-      rings.forEach((m, i) => { const f = (t * 0.5 + i / 3) % 1; m.visible = x > 140 && s > 0.2; m.position.set(0, 2.8 + f * 1.1, 0); m.material.opacity = 0.4 * (1 - f) * heat; });
+      strandMat.color.copy(straight).lerp(burnt, risk * s * 0.72);
+      haze.forEach((sp, i) => {
+        const f = (t * 0.45 + i / 6) % 1;
+        sp.visible = x > 140 && s > 0.2;
+        sp.position.set(-1.1 + (i % 3) * 1.05 + Math.sin(t * 1.5 + i) * 0.08, 2.65 + f * 1.35, (i % 2 ? 0.15 : -0.15));
+        sp.material.opacity = 0.26 * Math.sin(f * Math.PI) * heat;
+        const sc = 0.55 + f * 0.65; sp.scale.set(sc, sc, 1);
+      });
     },
   };
 }
 
-// ─────────────────────────────────────────── Colour chart (levels 1–10) helper
-function levelChart(group, startLevel, withNumbers = true) {
-  const mats = LEVEL_COLOURS.map(c => mat(c, { rough: 0.8 }));
-  mats.forEach((m, i) => {
-    box(group, 0.52, 1.0, 0.2, m, [levelX(i + 1), 1.0, 0]);
-    if (withNumbers) { const l = makeLabel(String(i + 1), { width: 0.62, font: 'bold 56px system-ui' }); l.position.set(levelX(i + 1), 0.28, 0.3); group.add(l); }
+// ─────────────────────────────────────────── Colour chart (levels 1–10) helper: hanging hair tresses
+function hairTressMesh(colourHex, { width = 0.36, length = 1.05, count = 44, seed = 7, flat = false } = {}) {
+  const rr = rng(seed), strands = [];
+  for (let i = 0; i < count; i++) {
+    const ox = lerp(-width / 2, width / 2, i / (count - 1)) + (rr() - 0.5) * 0.015;
+    const oz = (rr() - 0.5) * (flat ? 0.03 : 0.07), ph = rr() * TAU, wv = 0.014 * (0.4 + rr());
+    const pts = [];
+    for (let k = 0; k <= 8; k++) {
+      const u = k / 8;
+      if (flat) pts.push([ox * (1 - 0.12 * u) + Math.sin(u * 5 + ph) * wv, 0.025 + Math.sin(u * Math.PI) * 0.015, lerp(-length / 2, length / 2, u)]);
+      else pts.push([ox * (1 - 0.15 * u) + Math.sin(u * 5 + ph) * wv, -u * length, oz * (1 - 0.3 * u) + Math.cos(u * 4 + ph) * wv * 0.5]);
+    }
+    strands.push(pts);
+  }
+  const m = new THREE.Mesh(hairGeometry(strands, { radius: 0.011, radial: 3, taper: 0.35, shade: 0.10, seed }), hairMat(colourHex));
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function levelChart(group, startLevel) {
+  const M = baseMats();
+  const yRail = 1.98;
+  // Brushed aluminium & walnut swatch display stand
+  roundedBox(group, 6.45, 0.14, 0.52, 0.04, woodMat(0xffffff, { light: '#7b583a', dark: '#4f3520' }), [levelX(5.5), 0.07, -0.35]);
+  for (const sx of [levelX(0.65), levelX(10.35)]) {
+    cylinder(group, 0.055, 0.065, yRail, M.steel, [sx, yRail / 2, -0.35], undefined, 20);
+    cylinder(group, 0.13, 0.15, 0.06, M.polished, [sx, 0.14, -0.35], undefined, 20);
+  }
+  cylinder(group, 0.048, 0.048, 6.3, M.polished, [levelX(5.5), yRail, -0.35], [0, 0, Math.PI / 2], 24);
+  roundedBox(group, 6.2, 0.24, 0.06, 0.02, plastic(0x23201e, { rough: 0.45 }), [levelX(5.5), yRail - 0.18, -0.35]);
+
+  // 10 real hanging hair tresses with numbered metallic ferrule tabs
+  LEVEL_COLOURS.forEach((col, i) => {
+    const x = levelX(i + 1);
+    const holder = grp(group, [x, yRail - 0.24, -0.32]);
+    // Numbered tab
+    const tabTex = canvasTexture(128, 128, (ctx) => {
+      ctx.fillStyle = '#25211f'; ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#c8b39a'; ctx.lineWidth = 6; ctx.strokeRect(6, 6, 116, 116);
+      ctx.fillStyle = '#fff9f0'; ctx.font = 'bold 68px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), 64, 68);
+    });
+    add(holder, slabGeometry(0.42, 0.28, 0.10, 0.02), mat(0xffffff, { map: tabTex, rough: 0.35 }), [0, 0.02, 0]);
+    const tress = hairTressMesh(col, { width: 0.38, length: 1.15, count: 38, seed: 10 + i });
+    tress.position.set(0, -0.10, 0.01);
+    holder.add(tress);
   });
-  box(group, 6.1, 0.12, 0.5, mat(0x3a3330), [levelX(5.5), 0.45, 0]);
-  const startMark = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.4, 12), mat(0x2f6fb3)); startMark.rotation.x = Math.PI; group.add(startMark);
-  const goalMark = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.4, 12), mat(0xa8402b)); goalMark.rotation.x = Math.PI; group.add(goalMark);
-  const bar = box(group, 1, 0.09, 0.12, mat(0xa8402b), [0, 1.78, 0.12]);
-  startMark.position.set(levelX(startLevel), 1.95, 0.12);
-  const startLab = makeLabel(`Start ${startLevel}`, { width: 1.0, font: 'bold 52px system-ui' }); startLab.position.set(levelX(startLevel), 2.45, 0); group.add(startLab);
+
+  // Start & target pointer markers sliding along the rail
+  const startMark = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 18), plastic(0x2867a8, { rough: 0.25 }));
+  startMark.rotation.x = Math.PI; startMark.position.set(levelX(startLevel), yRail + 0.26, -0.32); group.add(startMark);
+  const goalMark = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 18), plastic(0xb03d2a, { rough: 0.25 }));
+  goalMark.rotation.x = Math.PI; goalMark.position.set(levelX(startLevel), yRail + 0.26, -0.32); group.add(goalMark);
+  const bar = roundedBox(group, 1, 0.07, 0.08, 0.02, plastic(0xb03d2a, { rough: 0.25 }), [0, yRail + 0.10, -0.32]);
+  const startLab = makeLabel(`Start ${startLevel}`, { width: 1.05, font: 'bold 48px system-ui' });
+  startLab.position.set(levelX(startLevel), yRail + 0.68, -0.32); group.add(startLab);
+
   return {
     set(level) {
       const x0 = levelX(startLevel), x1 = levelX(level), w = Math.max(0.01, Math.abs(x1 - x0));
-      goalMark.position.set(x1, 1.95, 0.12);
+      goalMark.position.x = x1;
       bar.scale.x = w; bar.position.x = (x0 + x1) / 2;
     },
   };
 }
 
+// Crinkled silver foil sheet (grid plane with deterministic micro-crinkles)
+function foilSheet(parent, w, d, pos, seed = 9) {
+  const g = new THREE.PlaneGeometry(w, d, 24, 16); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position, rr = rng(seed);
+  for (let i = 0; i < p.count; i++) p.setY(i, 0.012 + (rr() - 0.5) * 0.022 + Math.sin(p.getX(i) * 5 + p.getZ(i) * 4) * 0.008);
+  g.computeVertexNormals();
+  return add(parent, g, metalMat(0xdce1e5, { rough: 0.24, envI: 1.5, side: THREE.DoubleSide }), pos);
+}
+
 // ─────────────────────────────────────────── Colour: developer strength
 export function buildColour() {
   const group = new THREE.Group();
-  bench(group, 9, 5);
+  makeBench(group, { w: 9, d: 5 });
+  const M = baseMats();
   const chart = levelChart(group, HAIR_LIFT_START);
-  const bowl = cylinder(group, 0.6, 0.42, 0.4, mat(0xf4f1ec, { rough: 0.3, side: THREE.DoubleSide }), [-2.3, 0.2, 1.7], undefined, 28, true);
-  const mix = cylinder(group, 0.5, 0.5, 0.05, mat(0x6a3b36, { rough: 0.5 }), [-2.3, 0.3, 1.7], undefined, 28);
-  cylinder(group, 0.22, 0.22, 1.2, mat(0x8a2d4a, { rough: 0.4 }), [-1.2, 0.22, 1.9], [0, 0, Math.PI / 2], 20);
-  cylinder(group, 0.1, 0.22, 0.2, mat(0xe8e0d4), [-0.5, 0.22, 1.9], [0, 0, Math.PI / 2], 20);
-  const devGlass = cylinder(group, 0.38, 0.38, 1.2, glassMat(0xd8f1f4, 0.35), [0.6, 0.6, 1.8]);
-  const liquid = cylinder(group, 0.33, 0.33, 0.95, mat(0xf6f6ff, { rough: 0.2, opacity: 0.9 }), [0.6, 0.5, 1.8]);
-  cylinder(group, 0.12, 0.2, 0.25, mat(0x2a2320), [0.6, 1.35, 1.8]);
-  const devLabel = makeLabel('', { width: 1.5 }); devLabel.position.set(0.6, 0.1, 2.6); group.add(devLabel);
-  const foil = box(group, 1.3, 0.06, 0.8, mat(0x74512b, { rough: 0.8 }), [2.8, 0.03, 1.9]);
-  box(group, 1.5, 0.03, 1.0, mat(0xcfd3d6, { metal: 0.7, rough: 0.35 }), [2.8, 0.015, 1.9]);
-  const footLabel = makeLabel('', { width: 2.6 }); footLabel.position.set(0, 3.2, 0); group.add(footLabel);
-  const mixStart = new THREE.Color(0x6a3b36);
+
+  // Salon ceramic/matte-black tint mixing bowl with glossy cream & tint brush
+  const bowlPos = [-2.55, 0, 1.38];
+  lathe(group, vesselProfile([[0.001, 0], [0.46, 0.01], [0.54, 0.06], [0.68, 0.42], [0.72, 0.50]], 0.045), plastic(0x222022, { rough: 0.26, clearcoat: 0.7 }), bowlPos, undefined, 48);
+  const mixMat = mat(0x7c4a3d, { rough: 0.16, clearcoat: 0.85, ccRough: 0.12 });
+  lathe(group, [[0.001, 0.34], [0.22, 0.36], [0.44, 0.34], [0.59, 0.32], [0.59, 0.26]], mixMat, bowlPos, undefined, 40, true);
+  // Tint brush resting across bowl rim
+  const brush = grp(group, [-2.55, 0.54, 1.38], [0, 0.35, -0.18]);
+  lathe(brush, [[0.001, -0.85], [0.022, -0.7], [0.055, -0.1], [0.068, 0.45], [0.06, 0.55]], M.blackPlastic, [0, 0, 0], [0, 0, -Math.PI / 2], 16);
+  roundedBox(brush, 0.14, 0.09, 0.36, 0.02, M.polished, [0.58, 0, 0]);
+  const bristles = [];
+  for (let i = -5; i <= 5; i++) bristles.push([0.32, 0.06, 0.022, 0.78, 0, i * 0.03]);
+  add(brush, mergedBoxes(bristles), plastic(0x252325, { rough: 0.7 }));
+
+  // Crimped aluminium colour tube lying beside the bowl
+  const tubeGrp = grp(group, [-1.1, 0.18, 1.55], [0, -0.25, 0]);
+  const tubeTex = labelTexture(['PERMANENT', '60 mL · 1:1'], { bg: '#7d2842', fg: '#fff7f2', accent: '#d8b48a' });
+  cylinder(tubeGrp, 0.18, 0.18, 1.12, mat(0xffffff, { metal: 0.55, rough: 0.28, map: tubeTex }), [0, 0, 0], [0, 0, Math.PI / 2], 32);
+  roundedBox(tubeGrp, 0.16, 0.03, 0.36, 0.01, metalMat(0xc8ccd0, { rough: 0.28 }), [-0.62, 0, 0]); // crimped end
+  cylinder(tubeGrp, 0.11, 0.175, 0.12, metalMat(0xd6dadf, { rough: 0.22 }), [0.62, 0, 0], [0, 0, Math.PI / 2], 24);
+  add(tubeGrp, knurledGeometry(0.11, 0.22, 18, 0.08), M.blackPlastic, [0.78, 0, 0], [0, 0, -Math.PI / 2]);
+
+  // HDPE Salon Developer bottle with printed label and applicator nozzle
+  const devGrp = grp(group, [0.55, 0, 1.38]);
+  lathe(devGrp, [[0.001, 0], [0.36, 0.01], [0.41, 0.08], [0.41, 1.05], [0.35, 1.25], [0.16, 1.36], [0.16, 1.48]], plastic(0xf5f4f0, { rough: 0.36, clearcoat: 0.35 }), [0, 0, 0], undefined, 48);
+  const devLabTex = labelTexture(['DEVELOPER', 'Hydrogen Peroxide'], { bg: '#faf8f4', fg: '#1f2328', accent: '#2867a8' });
+  const devWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.415, 0.415, 0.68, 40, 1, true, -1.25, 2.5), mat(0xffffff, { map: devLabTex, rough: 0.42 }));
+  devWrap.position.y = 0.58; devGrp.add(devWrap);
+  lathe(devGrp, [[0.18, 1.46], [0.18, 1.64], [0.06, 1.88], [0.045, 1.92], [0.001, 1.92]], M.blackPlastic, [0, 0, 0], undefined, 28);
+  const devLabel = makeLabel('', { width: 1.9 }); devLabel.position.set(0.55, 0.22, 2.25); group.add(devLabel);
+
+  // Crinkled foil sheet with a real multi-strand lifted hair swatch on the right
+  foilSheet(group, 1.65, 1.05, [2.65, 0.01, 1.45], 14);
+  const foilTress = hairTressMesh(LEVEL_COLOURS[HAIR_LIFT_START - 1], { width: 0.48, length: 1.25, count: 52, seed: 33, flat: true });
+  foilTress.position.set(2.65, 0.04, 1.45); foilTress.rotation.y = Math.PI / 2;
+  group.add(foilTress);
+
+  const footLabel = makeLabel('', { width: 2.8 }); footLabel.position.set(0, 3.25, -0.3); group.add(footLabel);
+  const mixStart = new THREE.Color(0x6e3d35), mixLight = new THREE.Color(0xb68b7a);
   return {
     group,
     apply({ x, r }, s) {
       const L = HAIR_LIFT_START + (r.targetLevel - HAIR_LIFT_START) * s;
       chart.set(L);
-      foil.material.color.copy(colorAt(LEVEL_COLOURS, (clamp(L, 1, 10) - 1) / 9));
-      mix.material.color.copy(mixStart).lerp(new THREE.Color(0x8a5a4a), x / 40);
-      liquid.material.color.setHSL(0.6, 0.15, 0.92);
+      foilTress.material.color.copy(colorAt(LEVEL_COLOURS, (clamp(L, 1, 10) - 1) / 9));
+      mixMat.color.copy(mixStart).lerp(mixLight, x / 40);
       devLabel.userData.setText(`${x} vol · ${r.peroxide.toFixed(1)} % H₂O₂`);
       footLabel.userData.setText(s < 0.1 ? `Starting at level ${HAIR_LIFT_START}` : `Lift ${(r.lift * s).toFixed(1)} → level ${L.toFixed(1)}`);
     },
@@ -700,32 +847,80 @@ export function buildColour() {
 }
 
 // ─────────────────────────────────────────── Lightening: development time
+function timerFaceTex(maxMin = 50) {
+  return canvasTexture(512, 512, (ctx) => {
+    const cx = 256, cy = 256;
+    ctx.fillStyle = '#fbf7f0'; ctx.beginPath(); ctx.arc(cx, cy, 248, 0, TAU); ctx.fill();
+    for (let i = 0; i < maxMin; i++) {
+      const a = -Math.PI / 2 + (i / maxMin) * TAU, major = i % 5 === 0;
+      ctx.strokeStyle = major ? '#25201e' : '#968b80'; ctx.lineWidth = major ? 5 : 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * (major ? 196 : 212), cy + Math.sin(a) * (major ? 196 : 212));
+      ctx.lineTo(cx + Math.cos(a) * 234, cy + Math.sin(a) * 234); ctx.stroke();
+      if (major) {
+        ctx.fillStyle = '#25201e'; ctx.font = 'bold 30px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(i === 0 ? maxMin : i), cx + Math.cos(a) * 162, cy + Math.sin(a) * 162);
+      }
+    }
+    ctx.fillStyle = '#8b7d70'; ctx.font = 'bold 22px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('MINUTES', cx, cy + 72);
+  });
+}
 export function buildLighten() {
   const group = new THREE.Group();
-  bench(group, 9, 5);
+  makeBench(group, { w: 9, d: 5 });
+  const M = baseMats();
   const chart = levelChart(group, LIGHTEN_START);
-  const clock = new THREE.Group(); clock.position.set(-3.9, 1.5, 1.4); group.add(clock);
-  cylinder(clock, 0.8, 0.8, 0.12, mat(0xfff8ef, { rough: 0.4 }), [0, 0, 0], [Math.PI / 2, 0, 0], 40);
-  const sweep = new THREE.Mesh(new THREE.CircleGeometry(0.7, 2), new THREE.MeshBasicMaterial({ color: 0xa8402b, transparent: true, opacity: 0.5, side: THREE.DoubleSide })); sweep.position.z = 0.07; clock.add(sweep);
-  const handPivot = new THREE.Group(); handPivot.position.z = 0.1; clock.add(handPivot); box(handPivot, 0.05, 0.7, 0.03, mat(0x2a2320), [0, 0.35, 0]);
-  const clockLab = makeLabel('', { width: 1.3 }); clockLab.position.set(-3.9, 2.6, 1.4); group.add(clockLab);
-  const levelSwatch = box(group, 1.2, 0.8, 0.12, mat(0x74512b), [0.5, 0.45, 1.9]);
-  const pigSwatch = box(group, 1.2, 0.8, 0.12, mat(0x8a2a1a), [2.0, 0.45, 1.9]);
-  const swLab = makeLabel('Level reached', { width: 1.3, font: 'bold 40px system-ui' }); swLab.position.set(0.5, 1.15, 1.9); group.add(swLab);
-  const pgLab = makeLabel('', { width: 1.9, font: 'bold 38px system-ui' }); pgLab.position.set(2.1, 1.15, 1.9); group.add(pgLab);
-  const topLab = makeLabel('', { width: 2.9 }); topLab.position.set(0, 3.2, 0); group.add(topLab);
+
+  // Mechanical salon timer on stand (left-front)
+  const clock = grp(group, [-3.35, 1.15, 1.35], [0, 0.22, 0]);
+  roundedBox(clock, 1.1, 0.14, 0.65, 0.04, M.blackPlastic, [0, -1.08, -0.02]);
+  cylinder(clock, 0.86, 0.86, 0.22, M.polished, [0, 0, -0.06], [Math.PI / 2, 0, 0], 48);
+  torus(clock, 0.85, 0.045, plastic(0xa8402b, { rough: 0.25 }), [0, 0, 0.04]);
+  cylinder(clock, 0.18, 0.16, 0.18, M.polished, [0, 0.94, -0.04], undefined, 24);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.81, 48), new THREE.MeshBasicMaterial({ map: timerFaceTex(50), toneMapped: false }));
+  face.position.z = 0.055; clock.add(face);
+  const sweep = new THREE.Mesh(new THREE.CircleGeometry(0.68, 2), new THREE.MeshBasicMaterial({ color: 0xc8943a, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
+  sweep.position.z = 0.065; clock.add(sweep);
+  const handPivot = grp(clock, [0, 0, 0.085]);
+  box(handPivot, 0.045, 0.68, 0.02, M.blackPlastic, [0, 0.28, 0]);
+  sphere(clock, 0.065, M.polished, [0, 0, 0.09], undefined, 16);
+  const glassCover = new THREE.Mesh(new THREE.CircleGeometry(0.82, 48), glass({ opacity: 0.12, envI: 3 }));
+  glassCover.position.z = 0.105; clock.add(glassCover);
+  const clockLab = makeLabel('', { width: 1.35 }); clockLab.position.set(-3.35, 2.45, 1.35); group.add(clockLab);
+
+  // Lightening powder tub beside timer
+  const tub = grp(group, [-1.55, 0, 1.45]);
+  lathe(tub, [[0.001, 0], [0.46, 0.01], [0.50, 0.06], [0.52, 0.82], [0.49, 0.86]], plastic(0x284e78, { rough: 0.34, clearcoat: 0.4 }), [0, 0, 0], undefined, 40);
+  const tubWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.515, 0.505, 0.48, 36, 1, true, -1.2, 2.4), mat(0xffffff, { map: labelTexture(['LIGHTENER', 'Blue Powder'], { bg: '#f5f8fc', fg: '#1d3554', accent: '#284e78' }), rough: 0.4 }));
+  tubWrap.position.y = 0.46; tub.add(tubWrap);
+  cylinder(tub, 0.53, 0.53, 0.14, M.whitePlastic, [0, 0.90, 0], undefined, 40);
+
+  // Crinkled foil with multi-strand Level Reached hair tress + ceramic Underlying Pigment swatch dish
+  foilSheet(group, 1.5, 1.0, [0.65, 0.01, 1.5], 21);
+  const levelTress = hairTressMesh(LEVEL_COLOURS[LIGHTEN_START - 1], { width: 0.45, length: 1.15, count: 48, seed: 55, flat: true });
+  levelTress.position.set(0.65, 0.04, 1.5); levelTress.rotation.y = Math.PI / 2;
+  group.add(levelTress);
+
+  lathe(group, vesselProfile([[0.001, 0], [0.52, 0.01], [0.60, 0.08], [0.64, 0.24]], 0.05), ceramic(0xf6f2ea), [2.45, 0, 1.5], undefined, 44);
+  const pigMat = mat(0x8a2a1a, { rough: 0.22, clearcoat: 0.85, ccRough: 0.14 });
+  cylinder(group, 0.54, 0.52, 0.08, pigMat, [2.45, 0.15, 1.5], undefined, 40);
+
+  const swLab = makeLabel('Level reached', { width: 1.45, font: 'bold 38px system-ui' }); swLab.position.set(0.65, 0.65, 2.05); group.add(swLab);
+  const pgLab = makeLabel('', { width: 2.0, font: 'bold 36px system-ui' }); pgLab.position.set(2.45, 0.72, 2.05); group.add(pgLab);
+  const topLab = makeLabel('', { width: 2.9 }); topLab.position.set(0, 3.25, -0.3); group.add(topLab);
+
   let key = '';
   return {
     group,
     apply({ x, r }, s) {
       const lvl = LIGHTEN_START + (r.targetLevel - LIGHTEN_START) * s;
       chart.set(lvl);
-      levelSwatch.material.color.copy(colorAt(LEVEL_COLOURS, (clamp(lvl, 1, 10) - 1) / 9));
-      pigSwatch.material.color.set(r.pigment.colour);
+      levelTress.material.color.copy(colorAt(LEVEL_COLOURS, (clamp(lvl, 1, 10) - 1) / 9));
+      pigMat.color.set(r.pigment.colour);
       pgLab.userData.setText(`Pigment: ${r.pigment.name}`);
-      const theta = (x / 50) * Math.PI * 2 * Math.max(0.05, s);
-      const k = theta.toFixed(2);
-      if (k !== key) { key = k; replaceGeometry(sweep, new THREE.CircleGeometry(0.7, 48, Math.PI / 2 - theta, Math.max(0.001, theta))); }
+      const theta = (x / 50) * TAU * Math.max(0.05, s), k = theta.toFixed(2);
+      if (k !== key) { key = k; replaceGeometry(sweep, new THREE.CircleGeometry(0.68, 48, Math.PI / 2 - theta, Math.max(0.001, theta))); }
       handPivot.rotation.z = -theta;
       clockLab.userData.setText(`${x} min`);
       topLab.userData.setText(s < 0.1 ? `Starting at level ${LIGHTEN_START}` : `Level ${lvl.toFixed(1)} · lift ${(r.lift * s).toFixed(1)}`);
@@ -734,18 +929,64 @@ export function buildLighten() {
 }
 
 // ─────────────────────────────────────────── Perming: rod diameter
+function permRodGeometry(r, len) {
+  // Authentic concave salon perm rod profile (flared ends, gently waisted centre)
+  const half = len / 2;
+  const pts = [
+    [0.001, -half], [r * 1.08, -half], [r * 1.12, -half + 0.10], [r * 0.96, -half + 0.18],
+    [r * 0.88, -half * 0.4], [r * 0.86, 0], [r * 0.88, half * 0.4],
+    [r * 0.96, half - 0.18], [r * 1.12, half - 0.10], [r * 1.08, half], [0.001, half],
+  ];
+  return latheGeometry(pts, 40, false);
+}
 export function buildPerm() {
   const group = new THREE.Group();
-  bench(group, 9, 4);
-  const rodMat = mat(0x3f7fb5, { rough: 0.45 });
-  const rod = cylinder(group, 0.3, 0.3, 3.0, rodMat, [-1.9, 2.0, 0], [0, 0, Math.PI / 2], 32);
-  const wound = new THREE.Mesh(new THREE.BufferGeometry(), mat(HAIR, { rough: 0.5 })); wound.castShadow = true; group.add(wound);
-  const curl = new THREE.Mesh(new THREE.BufferGeometry(), mat(HAIR, { rough: 0.5 })); curl.castShadow = true; group.add(curl);
-  const tray = box(group, 4.6, 0.12, 0.8, mat(0xf4f1ec), [0, 0.06, -1.4]);
-  const rackDia = [6, 12, 18, 24, 30], rack = rackDia.map((d, i) => cylinder(group, d * 0.0125, d * 0.0125, 0.7, mat(0x9dbfdc, { rough: 0.5 }), [-1.7 + i * 0.85, 0.2 + d * 0.0125, -1.4], [Math.PI / 2, 0, 0], 20));
-  const lab1 = makeLabel('', { width: 2.1 }); lab1.position.set(-1.9, 3.5, 0); group.add(lab1);
-  const lab2 = makeLabel('', { width: 2.1 }); lab2.position.set(2.2, 3.5, 0); group.add(lab2);
-  const lab3 = makeLabel('', { width: 3.2 }); lab3.position.set(0, 0.6, 1.8); group.add(lab3);
+  makeBench(group, { w: 9, d: 4.4 });
+  const M = baseMats();
+
+  // Hero perm rod on the left (supported on slim acrylic display cradles)
+  const rodMat = plastic(0x3a7bb2, { rough: 0.34, clearcoat: 0.55 });
+  const rod = new THREE.Mesh(permRodGeometry(0.3, 3.0), rodMat);
+  rod.position.set(-1.85, 2.05, 0.1); rod.rotation.z = Math.PI / 2; rod.castShadow = true; rod.receiveShadow = true; group.add(rod);
+  // Rubber retaining band spanning end-to-end across the rod
+  const band = new THREE.Mesh(new THREE.BufferGeometry(), rubber(0xe8d5b5, { rough: 0.85 }));
+  band.position.set(-1.85, 2.05, 0.1); group.add(band);
+
+  // Translucent white end-paper tucked at the rod centre
+  const endPaper = roundedBox(group, 0.55, 0.015, 0.42, 0.005, mat(0xfdfbf7, { rough: 0.85, opacity: 0.72, transparent: true }), [-1.85, 2.42, 0.1], [0.2, 0, 0]);
+
+  // Multi-strand wound hair & relaxed helical curl
+  const woundMat = hairMat(HAIR, { rough: 0.28, clearcoat: 0.6 });
+  const wound = new THREE.Mesh(new THREE.BufferGeometry(), woundMat); wound.castShadow = true; group.add(wound);
+  const curl = new THREE.Mesh(new THREE.BufferGeometry(), hairMat(HAIR, { rough: 0.32, clearcoat: 0.45 })); curl.castShadow = true; group.add(curl);
+
+  // Neat salon tray & rack of 5 reference concave perm rods (6, 12, 18, 24, 30 mm)
+  roundedBox(group, 4.9, 0.12, 1.05, 0.04, plastic(0xf5f1ea, { rough: 0.42 }), [0, 0.06, -1.35]);
+  const rackDia = [6, 12, 18, 24, 30];
+  const rackColors = [0xd8889a, 0x3a7bb2, 0xe2b85c, 0x8a6ab0, 0x6ea88b];
+  const rack = rackDia.map((d, i) => {
+    const r = d * 0.0125;
+    const m = new THREE.Mesh(permRodGeometry(r, 0.78), plastic(rackColors[i], { rough: 0.35, clearcoat: 0.45 }));
+    m.position.set(-1.8 + i * 0.9, 0.14 + r * 1.12, -1.35);
+    m.rotation.x = Math.PI / 2; m.castShadow = true; m.receiveShadow = true; group.add(m);
+    return m;
+  });
+
+  // Salon Perm Lotion & Neutraliser bottles at back-left & back-right
+  const makePermBottle = (pos, title, col) => {
+    const b = grp(group, pos);
+    lathe(b, [[0.001, 0], [0.28, 0.01], [0.32, 0.06], [0.32, 0.92], [0.25, 1.12], [0.12, 1.2], [0.12, 1.3]], plastic(0xf6f4ef, { rough: 0.35 }), [0, 0, 0], undefined, 32);
+    const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.325, 0.56, 32, 1, true, -1.2, 2.4), mat(0xffffff, { map: labelTexture([title, 'Salon Formula'], { bg: '#ffffff', fg: '#262320', accent: col }), rough: 0.45 }));
+    wrap.position.y = 0.52; b.add(wrap);
+    cylinder(b, 0.13, 0.13, 0.22, plastic(col, { rough: 0.3 }), [0, 1.4, 0], undefined, 20);
+  };
+  makePermBottle([-3.65, 0, -1.2], 'PERM LOTION', '#7b4a8e');
+  makePermBottle([3.65, 0, -1.2], 'NEUTRALISER', '#3a7bb2');
+
+  const lab1 = makeLabel('', { width: 2.1 }); lab1.position.set(-1.85, 3.55, 0.1); group.add(lab1);
+  const lab2 = makeLabel('', { width: 2.1 }); lab2.position.set(2.15, 3.55, 0.1); group.add(lab2);
+  const lab3 = makeLabel('', { width: 3.3 }); lab3.position.set(0, 0.65, 1.65); group.add(lab3);
+
   let key = '';
   return {
     group,
@@ -753,19 +994,41 @@ export function buildPerm() {
       const radius = 0.025 * x, k = `${x}|${s.toFixed(2)}`;
       if (k !== key) {
         key = k;
-        rod.geometry.dispose(); rod.geometry = new THREE.CylinderGeometry(radius, radius, 3.0, 32);
-        const turns = 6, windPts = [];
-        const wound01 = Math.max(0.02, s);
-        const n = Math.max(4, Math.round(turns * 14 * wound01));
-        for (let i = 0; i <= n; i++) { const u = i / (turns * 14), a = u * turns * Math.PI * 2; windPts.push([-3.1 + u * (2.4), 2.0 + Math.sin(a) * (radius + 0.045), Math.cos(a) * (radius + 0.045)]); }
-        replaceGeometry(wound, tubeGeometry(windPts, 0.04, Math.max(8, n * 3), 5));
-        const cr = 0.0375 * x, cp = [], cn = 4 * 16;
-        for (let i = 0; i <= cn; i++) { const u = i / cn, a = u * 4 * Math.PI * 2; cp.push([0.9 + u * 2.6, 2.0 + Math.sin(a) * cr, Math.cos(a) * cr]); }
-        replaceGeometry(curl, tubeGeometry(cp, 0.045, 120, 5));
+        replaceGeometry(rod, permRodGeometry(radius, 3.0));
+        replaceGeometry(band, tubeGeometry([[-1.48, 0, 0], [-1.35, -radius * 1.18, 0.05], [0, -radius * 1.05, 0.08], [1.35, -radius * 1.18, 0.05], [1.48, 0, 0]], 0.024, 32, 6));
+        endPaper.position.y = 2.05 + radius + 0.04;
+        endPaper.visible = s > 0.15;
+
+        // Multi-strand wound hair helix (18 parallel fine strands)
+        const turns = 6, wound01 = Math.max(0.04, s), steps = Math.max(8, Math.round(turns * 14 * wound01));
+        const wStrands = [], rr = rng(71);
+        for (let si = 0; si < 18; si++) {
+          const xOff = lerp(-0.12, 0.12, si / 17), rOff = (rr() - 0.5) * 0.015, pts = [];
+          for (let i = 0; i <= steps; i++) {
+            const u = i / (turns * 14), a = u * turns * TAU;
+            const rad = radius * 0.92 + 0.032 + rOff;
+            pts.push([-3.0 + u * 2.3 + xOff, 2.05 + Math.sin(a) * rad, 0.1 + Math.cos(a) * rad]);
+          }
+          wStrands.push(pts);
+        }
+        replaceGeometry(wound, hairGeometry(wStrands, { radius: 0.0095, radial: 3, taper: 0.25, shade: 0.14, seed: 71 }));
+
+        // Multi-strand relaxed curl helix (24 fine hairs)
+        const cr = 0.0375 * x, cSteps = 64, cStrands = [], rr2 = rng(83);
+        for (let si = 0; si < 24; si++) {
+          const angOff = (rr2() - 0.5) * 0.24, rOff = (rr2() - 0.5) * 0.06, xOff = (rr2() - 0.5) * 0.08, pts = [];
+          for (let i = 0; i <= cSteps; i++) {
+            const u = i / cSteps, a = u * 4 * TAU + angOff;
+            const rad = Math.max(0.06, cr + rOff);
+            pts.push([0.85 + u * 2.55 + xOff, 2.05 + Math.sin(a) * rad, 0.1 + Math.cos(a) * rad]);
+          }
+          cStrands.push(pts);
+        }
+        replaceGeometry(curl, hairGeometry(cStrands, { radius: 0.0095, radial: 3, taper: 0.5, shade: 0.15, seed: 83 }));
         curl.visible = s > 0.3;
       }
       const near = rackDia.reduce((best, d, i) => Math.abs(d - x) < Math.abs(rackDia[best] - x) ? i : best, 0);
-      rack.forEach((m, i) => m.material.color.set(i === near ? 0x3f7fb5 : 0x9dbfdc));
+      rack.forEach((m, i) => { m.material.emissive.set(i === near ? rackColors[i] : 0x000000); m.material.emissiveIntensity = i === near ? 0.35 : 0; m.scale.setScalar(i === near ? 1.12 : 0.96); });
       lab1.userData.setText(`${x} mm rod`);
       lab2.userData.setText(`Curl ≈ ${r.value} mm`);
       lab3.userData.setText(`${r.details[0].value} mm of hair per turn`);

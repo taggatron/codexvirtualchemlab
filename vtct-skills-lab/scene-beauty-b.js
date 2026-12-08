@@ -218,15 +218,17 @@ export function buildMassage() {
   const warmMat = mat(0xe0453a, { rough: 0.55, opacity: 0, depthWrite: false, alphaMap: alpha });
   warmMat.polygonOffset = true; warmMat.polygonOffsetFactor = -2; warmMat.polygonOffsetUnits = -2;
   const warm = new THREE.Mesh(gridGeometry(60, 36, (u, v, p) => bodyPoint(lerp(-1.25, 2.3, u), lerp(0.1, 0.9, v) * PI, p, 0.014), { seam: false, flip: false }), warmMat); warm.renderOrder = 2; group.add(warm);
-  // therapist hand + forearm in a white spa tunic
+  // therapist hand + sleek wrist cuff
   const hand = new THREE.Group(); group.add(hand);
   const handMesh = makeHand({ skin: 0xdcae92 }); handMesh.rotation.y = PI / 2; handMesh.scale.setScalar(1.05); hand.add(handMesh);
   const tx = skinMat(0xdcae92, { bump: 0.3 });
-  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.19, 1, 28), tx); fore.castShadow = true; hand.add(fore); setBetween(fore, V3(-1.9, 1.7, -1.55), V3(-0.55, 0.1, -0.1));
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.39, 1, 32, 1, true), fabric(0xfbfaf6, { terry: false, bump: 0.4 })); sleeve.castShadow = true; sleeve.material.side = THREE.DoubleSide; hand.add(sleeve); setBetween(sleeve, V3(-3.0, 3.6, -2.6), V3(-1.75, 1.55, -1.4));
+  const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.85, 8, 20), tx);
+  fore.position.set(-0.78, 0.28, -0.25); fore.rotation.set(-0.32, 0.25, 1.05); fore.castShadow = true; hand.add(fore);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.38, 28), fabric(0xf6f3ee, { terry: false, bump: 0.4 }));
+  cuff.position.set(-1.18, 0.52, -0.42); cuff.rotation.set(-0.32, 0.25, 1.05); cuff.castShadow = true; hand.add(cuff);
   // pressure column
-  const thermo = makeThermometer({ height: 3.0, color: 0xc2402d }); thermo.position.set(-4.05, 0.25, 1.15); group.add(thermo);
-  const barLab = makeLabel('', { width: 1.7 }); barLab.position.set(-4.05, 4.1, 1.15); group.add(barLab);
+  const thermo = makeThermometer({ height: 2.8, color: 0xc2402d }); thermo.position.set(-3.75, 0.25, 1.15); group.add(thermo);
+  const barLab = makeLabel('', { width: 1.7 }); barLab.position.set(-3.75, 3.85, 1.15); group.add(barLab);
   const label = makeLabel('', { width: 3.4 }); label.position.set(0.4, 4.5, 0); group.add(label);
   // oil bottle with pump, candle, rolled towels
   const oil = bottle(group, { pos: [3.95, 0, 1.4], r: 0.34, h: 1.25, neckR: 0.13, glassColor: 0xc7872f, glassOpacity: 0.55, liquidColor: 0xe0a64a, fill: 0.7 });

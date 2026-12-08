@@ -9,9 +9,10 @@ const BUILDERS = {
   massage: beautyB.buildMassage, galvanic: beautyB.buildGalvanic, faradic: beautyB.buildFaradic, vacuum: beautyB.buildVacuum, aroma: beautyB.buildAroma, stone: beautyB.buildStone,
 };
 const VIEWS = {
-  shampoo: { target: [0, 2.3, 0], dist: 11.5 }, cut: { target: [0.4, 2.4, 0], dist: 11 }, style: { target: [0, 2.4, 0], dist: 11 }, makeup: { target: [0, 2.5, 0], dist: 12.5 },
-  faradic: { target: [-0.4, 2.6, 0], dist: 12.5 }, galvanic: { target: [0.4, 2.3, 0], dist: 11 }, tint: { target: [0.4, 2.3, 0], dist: 11.5 }, aroma: { target: [0, 1.6, 0.4], dist: 10.5 },
-  stone: { target: [0.2, 1.6, 0], dist: 10.5 }, colour: { target: [0, 1.5, 0.6], dist: 10.5 }, lighten: { target: [0, 1.7, 0.6], dist: 10.5 }, vacuum: { target: [0.5, 1.9, -0.2], dist: 11 },
+  consult: { target: [0.1, 1.8, 0], dist: 11.4 }, shampoo: { target: [0, 2.3, 0], dist: 11.5 }, cut: { target: [0.4, 2.4, 0], dist: 11.2 }, style: { target: [0, 2.2, 0], dist: 11 }, makeup: { target: [0, 2.4, 0], dist: 12.2 },
+  wax: { target: [-0.2, 1.7, 0], dist: 11.8 }, massage: { target: [-0.2, 1.7, 0], dist: 11.8 },
+  faradic: { target: [-0.4, 2.5, 0], dist: 12.5 }, galvanic: { target: [0.4, 2.3, 0], dist: 11.2 }, tint: { target: [0.3, 2.2, 0], dist: 11.2 }, aroma: { target: [0, 1.6, 0.4], dist: 10.8 },
+  stone: { target: [0.2, 1.6, 0], dist: 10.5 }, colour: { target: [0, 1.6, 0.5], dist: 11 }, lighten: { target: [0, 1.7, 0.5], dist: 11 }, vacuum: { target: [0.5, 1.9, -0.2], dist: 11 },
 };
 const STEP_TARGET = [0, 0.45, 1, 1];
 
@@ -31,11 +32,11 @@ function studioEnvironment(renderer) {
     const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }); m.color.multiplyScalar(intensity);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(...pos); p.lookAt(0, 0, 0); env.add(p);
   };
-  panel(16, 9, [0, 8.5, 1], 6);                    // overhead softbox
-  panel(9, 7, [9, 5, 10], 8);                      // key
-  panel(8, 6, [-11, 3, 7], 3, 0xffe3c8);           // warm fill
-  panel(14, 4, [0, 5, -13], 5, 0xdce8ff);          // cool rim
-  panel(22, 22, [0, -8.4, 0], 1.2, 0xf3e6d6);      // floor bounce
+  panel(16, 9, [0, 8.5, 1], 3.8);                  // overhead softbox
+  panel(9, 7, [9, 5, 10], 5.2);                    // key
+  panel(8, 6, [-11, 3, 7], 2.2, 0xffe3c8);         // warm fill
+  panel(14, 4, [0, 5, -13], 3.4, 0xdce8ff);        // cool rim
+  panel(22, 22, [0, -8.4, 0], 0.85, 0xe8d9c6);     // floor bounce
   const pmrem = new THREE.PMREMGenerator(renderer);
   const target = pmrem.fromScene(env, 0.03);
   pmrem.dispose();
@@ -48,17 +49,17 @@ export function createStage(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.94;
   const scene = new THREE.Scene();
   scene.background = backdropTexture();
-  scene.environment = studioEnvironment(renderer); scene.environmentIntensity = 0.9;
+  scene.environment = studioEnvironment(renderer); scene.environmentIntensity = 0.62;
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-  scene.add(new THREE.HemisphereLight(0xfff3e6, 0xb9a995, 0.35));
-  const sun = new THREE.DirectionalLight(0xfff2e2, 2.6); sun.position.set(5, 9, 7); sun.castShadow = true;
+  scene.add(new THREE.HemisphereLight(0xfff3e6, 0x9c8974, 0.3));
+  const sun = new THREE.DirectionalLight(0xfff1e0, 1.85); sun.position.set(5, 9, 7); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xdfe9ff, 0.5); fill.position.set(-6, 4, 3); scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xffe0c4, 0.9); rim.position.set(-3, 5, -8); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xdfe9ff, 0.42); fill.position.set(-6, 4, 3); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffe0c4, 0.65); rim.position.set(-3, 5, -8); scene.add(rim);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.2 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.31; floor.receiveShadow = true; scene.add(floor);
 
