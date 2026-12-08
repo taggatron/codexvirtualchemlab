@@ -1,0 +1,109 @@
+{
+  "reports": {
+    "01-ready": {
+      "phase": "consent-and-baseline",
+      "stage": 0,
+      "schematic": true,
+      "activeInfusion": false,
+      "shamInfusion": false,
+      "shamBrainPenetration": false,
+      "infusionProgress": 0,
+      "targetRegions": [
+        "bilateral caudate",
+        "bilateral putamen"
+      ],
+      "targetRegion": "caudate",
+      "targetHemisphere": "left",
+      "caudateDeliveryProgress": 0,
+      "putamenDeliveryProgress": 0,
+      "catheterVisible": false,
+      "superficialShamVisible": false,
+      "participantsAssigned": 0,
+      "followupMonth": 0,
+      "mechanismPhase": "vector-carries-miRNA-gene",
+      "vectorDelivered": false,
+      "procedureDiagramsIdentifyBlindedGroups": false,
+      "includesBothNormalAndMutantHTT": true,
+      "bilateralCaudateAndPutamen": true
+    },
+    "02-infusion": {
+      "phase": "vector-delivery-to-striatum",
+      "stage": 1,
+      "schematic": true,
+      "activeInfusion": true,
+      "shamInfusion": false,
+      "shamBrainPenetration": false,
+      "infusionProgress": 0.6521739130434783,
+      "targetRegions": [
+        "bilateral caudate",
+        "bilateral putamen"
+      ],
+      "targetRegion": "caudate",
+      "targetHemisphere": "right",
+      "caudateDeliveryProgress": 0.8043478260869565,
+      "putamenDeliveryProgress": 0.5,
+      "catheterVisible": true,
+      "superficialShamVisible": false,
+      "participantsAssigned": 26,
+      "followupMonth": 0,
+      "mechanismPhase": "vector-carries-miRNA-gene",
+      "vectorDelivered": false,
+      "procedureDiagramsIdentifyBlindedGroups": false,
+      "includesBothNormalAndMutantHTT": true,
+      "bilateralCaudateAndPutamen": true
+    },
+    "03-sham": {
+      "phase": "superficial-sham-comparison",
+      "stage": 1,
+      "schematic": true,
+      "activeInfusion": false,
+      "shamInfusion": false,
+      "shamBrainPenetration": false,
+      "infusionProgress": 1,
+      "targetRegions": [
+        "bilateral caudate",
+        "bilateral putamen"
+      ],
+      "targetRegion": "putamen",
+      "targetHemisphere": "right",
+      "caudateDeliveryProgress": 1,
+      "putamenDeliveryProgress": 1,
+      "catheterVisible": false,
+      "superficialShamVisible": true,
+      "participantsAssigned": 26,
+      "followupMonth": 0,
+      "mechanismPhase": "vector-carries-miRNA-gene",
+      "vectorDelivered": true,
+      "procedureDiagramsIdentifyBlindedGroups": false,
+      "includesBothNormalAndMutantHTT": true,
+      "bilateralCaudateAndPutamen": true
+    },
+    "04-followup": {
+      "phase": "blinded-follow-up-and-rna-mechanism",
+      "stage": 2,
+      "schematic": true,
+      "activeInfusion": false,
+      "shamInfusion": false,
+      "shamBrainPenetration": false,
+      "infusionProgress": 1,
+      "targetRegions": [
+        "bilateral caudate",
+        "bilateral putamen"
+      ],
+      "targetRegion": "putamen",
+      "targetHemisphere": "right",
+      "caudateDeliveryProgress": 1,
+      "putamenDeliveryProgress": 1,
+      "catheterVisible": false,
+      "superficialShamVisible": true,
+      "participantsAssigned": 26,
+      "followupMonth": 9,
+      "mechanismPhase": "miRNA-targets-HTT-mRNA",
+      "vectorDelivered": true,
+      "procedureDiagramsIdentifyBlindedGroups": false,
+      "includesBothNormalAndMutantHTT": true,
+      "bilateralCaudateAndPutamen": true
+    }
+  },
+  "errors": []
+}

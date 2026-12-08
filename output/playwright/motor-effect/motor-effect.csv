@@ -1,0 +1,10 @@
+Series,Investigation,Current (A),Turns,Active length (m),Magnetic field (T),Current direction,Force on conductor (N)
+1,Current,2.0,4,0.200,0.25,1,0.100
+1,Current,4.0,4,0.200,0.25,1,0.200
+1,Current,0.0,4,0.200,0.25,1,0.000
+2,Coil turns,2.0,2,0.100,0.25,1,0.050
+2,Coil turns,2.0,4,0.200,0.25,1,0.100
+3,Magnetic field,2.0,4,0.200,0.10,1,0.040
+3,Magnetic field,2.0,4,0.200,0.20,1,0.080
+3,Magnetic field,2.0,4,0.200,0.00,1,0.000
+4,Magnetic field,2.0,4,0.200,0.25,-1,-0.100

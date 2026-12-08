@@ -1,0 +1,2326 @@
+{
+  "practicals": [
+    {
+      "id": "aaq-microscopy",
+      "bounds": {
+        "min": 10,
+        "max": 40,
+        "step": 10
+      },
+      "low": {
+        "value": 60,
+        "label": "Cell diameter",
+        "unit": "µm",
+        "explanation": "A 6 mm image at ×100 represents 60 µm. Changing magnification changes the image, not the actual cell size.",
+        "magnification": 100,
+        "imageSizeMm": 6
+      },
+      "high": {
+        "value": 60,
+        "label": "Cell diameter",
+        "unit": "µm",
+        "explanation": "A 24 mm image at ×400 represents 60 µm. Changing magnification changes the image, not the actual cell size.",
+        "magnification": 400,
+        "imageSizeMm": 24
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-dna",
+      "bounds": {
+        "min": 0.5,
+        "max": 8,
+        "step": 0.5
+      },
+      "low": {
+        "value": 22.1,
+        "label": "Relative DNA recovery",
+        "unit": "%",
+        "explanation": "A conceptual precipitation model: recovery approaches a limit as cold ethanol is added. This percentage is illustrative, not a laboratory yield prediction."
+      },
+      "high": {
+        "value": 98.2,
+        "label": "Relative DNA recovery",
+        "unit": "%",
+        "explanation": "A conceptual precipitation model: recovery approaches a limit as cold ethanol is added. This percentage is illustrative, not a laboratory yield prediction."
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-meselson-stahl",
+      "bounds": {
+        "min": 0,
+        "max": 4,
+        "step": 1
+      },
+      "low": {
+        "value": 0,
+        "label": "Hybrid DNA",
+        "unit": "%",
+        "explanation": "The starting DNA forms one heavy band. This control establishes the ¹⁵N position; it cannot distinguish the replication models.",
+        "generation": 0,
+        "heavyFraction": 1,
+        "hybridFraction": 0,
+        "lightFraction": 0,
+        "predictions": {
+          "semiconservative": [
+            {
+              "density": 1,
+              "fraction": 1,
+              "type": "heavy"
+            }
+          ],
+          "conservative": [
+            {
+              "density": 1,
+              "fraction": 1,
+              "type": "heavy"
+            }
+          ],
+          "dispersive": [
+            {
+              "density": 1,
+              "fraction": 1,
+              "type": "heavy"
+            }
+          ]
+        }
+      },
+      "high": {
+        "value": 12.5,
+        "label": "Hybrid DNA",
+        "unit": "%",
+        "explanation": "Separate intermediate and light bands support semi-conservative replication. Dispersive replication predicts one band that shifts towards the light position. The hybrid band stays midway; its proportion halves with each further generation.",
+        "generation": 4,
+        "heavyFraction": 0,
+        "hybridFraction": 0.125,
+        "lightFraction": 0.875,
+        "predictions": {
+          "semiconservative": [
+            {
+              "density": 0.5,
+              "fraction": 0.125,
+              "type": "hybrid"
+            },
+            {
+              "density": 0,
+              "fraction": 0.875,
+              "type": "light"
+            }
+          ],
+          "conservative": [
+            {
+              "density": 1,
+              "fraction": 0.0625,
+              "type": "heavy"
+            },
+            {
+              "density": 0,
+              "fraction": 0.9375,
+              "type": "light"
+            }
+          ],
+          "dispersive": [
+            {
+              "density": 0.0625,
+              "fraction": 1,
+              "type": "mixed"
+            }
+          ]
+        }
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-gel",
+      "bounds": {
+        "min": 100,
+        "max": 3000,
+        "step": 100
+      },
+      "low": {
+        "value": 40,
+        "label": "Migration distance",
+        "unit": "mm",
+        "explanation": "At a fixed voltage, gel concentration and run time, smaller fragments travel farther. Compare against a DNA ladder; distance is approximately linear with log₁₀(fragment length) over this modelled range."
+      },
+      "high": {
+        "value": 10.5,
+        "label": "Migration distance",
+        "unit": "mm",
+        "explanation": "At a fixed voltage, gel concentration and run time, smaller fragments travel farther. Compare against a DNA ladder; distance is approximately linear with log₁₀(fragment length) over this modelled range."
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-colorimetry",
+      "bounds": {
+        "min": 0,
+        "max": 5,
+        "step": 0.5
+      },
+      "low": {
+        "value": 0,
+        "label": "Absorbance",
+        "unit": "AU",
+        "explanation": "The blank-corrected teaching calibration is A = 0.180 × concentration (g dm⁻³). Measure standards before interpolating an unknown; real calibrations need repeats and a verified linear range.",
+        "slope": 0.18
+      },
+      "high": {
+        "value": 0.9,
+        "label": "Absorbance",
+        "unit": "AU",
+        "explanation": "The blank-corrected teaching calibration is A = 0.180 × concentration (g dm⁻³). Measure standards before interpolating an unknown; real calibrations need repeats and a verified linear range.",
+        "slope": 0.18
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-centrifuge",
+      "bounds": {
+        "min": 1000,
+        "max": 6000,
+        "step": 500
+      },
+      "low": {
+        "value": 89,
+        "label": "Relative centrifugal force",
+        "unit": "×g",
+        "explanation": "RCF = 1.118 × 10⁻⁵ × radius (cm) × speed² (rpm). The rotor radius is 8.0 cm. Balance opposite tubes before closing the lid; the illustrated layers are schematic."
+      },
+      "high": {
+        "value": 3220,
+        "label": "Relative centrifugal force",
+        "unit": "×g",
+        "explanation": "RCF = 1.118 × 10⁻⁵ × radius (cm) × speed² (rpm). The rotor radius is 8.0 cm. Balance opposite tubes before closing the lid; the illustrated layers are schematic."
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-respiration",
+      "bounds": {
+        "min": 10,
+        "max": 50,
+        "step": 5
+      },
+      "low": {
+        "value": 0.09,
+        "label": "Oxygen uptake",
+        "unit": "cm³ min⁻¹",
+        "explanation": "Oxygen uptake is inferred from a pressure change after carbon dioxide is absorbed, corrected against an equal-volume control. This temperature-response model uses a fixed sample mass and 5-minute interval.",
+        "oxygenVolume": 0.45
+      },
+      "high": {
+        "value": 0.266,
+        "label": "Oxygen uptake",
+        "unit": "cm³ min⁻¹",
+        "explanation": "Oxygen uptake is inferred from a pressure change after carbon dioxide is absorbed, corrected against an equal-volume control. This temperature-response model uses a fixed sample mass and 5-minute interval.",
+        "oxygenVolume": 1.329
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-lipase",
+      "bounds": {
+        "min": 10,
+        "max": 70,
+        "step": 5
+      },
+      "low": {
+        "value": 10.5,
+        "label": "Relative reaction rate",
+        "unit": "10⁻³ s⁻¹",
+        "explanation": "Pink fades as fatty acids lower the pH. The modelled endpoint is 95.2 s; rate = 1 / endpoint time. This is an illustrative temperature response for a fixed enzyme preparation.",
+        "endpointSeconds": 95.2
+      },
+      "high": {
+        "value": 0,
+        "label": "Relative reaction rate",
+        "unit": "10⁻³ s⁻¹",
+        "explanation": "No endpoint within the observation window. High temperature has greatly reduced enzyme activity in this model.",
+        "endpointSeconds": null
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-foodtests",
+      "bounds": {
+        "min": 0,
+        "max": 4,
+        "step": 1
+      },
+      "low": {
+        "value": 0,
+        "label": "Benedict’s observation",
+        "unit": "colour category",
+        "explanation": "Benedict’s test screens for reducing sugars; it is not specific to glucose. Fixed reagent volumes and heating time make the sample comparison meaningful. Colour categories give only a semi-quantitative estimate.",
+        "display": "blue",
+        "qualitative": true
+      },
+      "high": {
+        "value": 4,
+        "label": "Benedict’s observation",
+        "unit": "colour category",
+        "explanation": "Benedict’s test screens for reducing sugars; it is not specific to glucose. Fixed reagent volumes and heating time make the sample comparison meaningful. Colour categories give only a semi-quantitative estimate.",
+        "display": "brick-red",
+        "qualitative": true
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-spirometry",
+      "bounds": {
+        "min": 0,
+        "max": 100,
+        "step": 25
+      },
+      "low": {
+        "value": 6,
+        "label": "Minute ventilation",
+        "unit": "dm³ min⁻¹",
+        "explanation": "Tidal volume 0.5 dm³ × breathing frequency 12 min⁻¹. These are synthetic responses for one model participant, not reference or diagnostic values.",
+        "tidalVolume": 0.5,
+        "breathingRate": 12
+      },
+      "high": {
+        "value": 47.6,
+        "label": "Minute ventilation",
+        "unit": "dm³ min⁻¹",
+        "explanation": "Tidal volume 1.4 dm³ × breathing frequency 34 min⁻¹. These are synthetic responses for one model participant, not reference or diagnostic values.",
+        "tidalVolume": 1.4,
+        "breathingRate": 34
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-cardiovascular",
+      "bounds": {
+        "min": 0,
+        "max": 100,
+        "step": 25
+      },
+      "low": {
+        "value": 72,
+        "label": "Heart rate",
+        "unit": "beats min⁻¹",
+        "explanation": "With a modelled stroke volume of 70 cm³, cardiac output is 5.04 dm³ min⁻¹. Individual exercise responses vary; this is not a clinical assessment.",
+        "cardiacOutput": 5.04,
+        "strokeVolume": 70
+      },
+      "high": {
+        "value": 157,
+        "label": "Heart rate",
+        "unit": "beats min⁻¹",
+        "explanation": "With a modelled stroke volume of 100 cm³, cardiac output is 15.7 dm³ min⁻¹. Individual exercise responses vary; this is not a clinical assessment.",
+        "cardiacOutput": 15.7,
+        "strokeVolume": 100
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-response",
+      "bounds": {
+        "min": 5,
+        "max": 50,
+        "step": 1
+      },
+      "low": {
+        "value": 101,
+        "label": "Visual response time",
+        "unit": "ms",
+        "explanation": "t = √(2d/g), with catch distance converted from cm to m and g = 9.81 m s⁻². Catching a falling ruler is a conscious visual–motor response, not a spinal reflex. Repeat with the same hand and release position."
+      },
+      "high": {
+        "value": 319,
+        "label": "Visual response time",
+        "unit": "ms",
+        "explanation": "t = √(2d/g), with catch distance converted from cm to m and g = 9.81 m s⁻². Catching a falling ruler is a conscious visual–motor response, not a spinal reflex. Repeat with the same hand and release position."
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-amt130-vector",
+      "bounds": {
+        "min": 0,
+        "max": 2,
+        "step": 1
+      },
+      "low": {
+        "value": 4,
+        "label": "Quality evidence",
+        "unit": "of 4 checks",
+        "display": "4/4 checks",
+        "qualitative": true,
+        "explanation": "These four invented evidence cards support continuing the teaching model. They are not a complete quality assessment and do not authorise manufacture, clinical use or real batch release.",
+        "batchId": 0,
+        "batchLabel": "Complete evidence",
+        "trialIndex": 0,
+        "checks": [
+          {
+            "id": "identity",
+            "label": "Identity",
+            "status": "pass",
+            "observation": "The fictional identity record matches the intended AAV5 vector and DNA cassette.",
+            "reason": "A particle that looks correct may carry the wrong genetic information. Identity needs evidence."
+          },
+          {
+            "id": "purity",
+            "label": "Purity",
+            "status": "pass",
+            "observation": "The fictional purity review reports no flagged producer-cell material signal.",
+            "reason": "Separating vector particles from unwanted material matters; a clear-looking sample is not proof of purity."
+          },
+          {
+            "id": "cargo",
+            "label": "Packaged DNA",
+            "status": "pass",
+            "observation": "The fictional structural review supports DNA-containing capsids and intact cargo.",
+            "reason": "A capsid count alone cannot establish whether the intended DNA is present and intact. This structural check does not establish its identity."
+          },
+          {
+            "id": "potency",
+            "label": "Biological activity",
+            "status": "pass",
+            "observation": "The fictional cell-assay record reports an RNA-silencing signal.",
+            "reason": "A functional signal contributes evidence, but cannot override a separate identity or purity concern or establish clinical benefit."
+          }
+        ],
+        "disposition": "release",
+        "dispositionLabel": "Continue teaching model",
+        "fictional": true,
+        "mechanism": {
+          "vector": "AAV5",
+          "cargo": "DNA encoding artificial microRNA",
+          "normalAndMutantHTT": true,
+          "editsHTTDNA": false,
+          "replicationCompetent": false
+        }
+      },
+      "high": {
+        "value": 3,
+        "label": "Quality evidence",
+        "unit": "of 4 checks",
+        "display": "3/4 checks",
+        "qualitative": true,
+        "explanation": "Hold this fictional batch and investigate the flagged evidence. Passing other checks does not cancel an identity or purity concern. The next animation shows a separate reference mechanism, not use of this held batch.",
+        "batchId": 2,
+        "batchLabel": "Impurity signal",
+        "trialIndex": 1,
+        "checks": [
+          {
+            "id": "identity",
+            "label": "Identity",
+            "status": "pass",
+            "observation": "The fictional identity record matches the intended AAV5 vector and DNA cassette.",
+            "reason": "A particle that looks correct may carry the wrong genetic information. Identity needs evidence."
+          },
+          {
+            "id": "purity",
+            "label": "Purity",
+            "status": "hold",
+            "observation": "An unexpected producer-cell material signal remains in the fictional purified sample.",
+            "reason": "Separating vector particles from unwanted material matters; a clear-looking sample is not proof of purity."
+          },
+          {
+            "id": "cargo",
+            "label": "Packaged DNA",
+            "status": "pass",
+            "observation": "The fictional structural review supports DNA-containing capsids and intact cargo.",
+            "reason": "A capsid count alone cannot establish whether the intended DNA is present and intact. This structural check does not establish its identity."
+          },
+          {
+            "id": "potency",
+            "label": "Biological activity",
+            "status": "pass",
+            "observation": "The fictional cell-assay record reports an RNA-silencing signal.",
+            "reason": "A functional signal contributes evidence, but cannot override a separate identity or purity concern or establish clinical benefit."
+          }
+        ],
+        "disposition": "hold",
+        "dispositionLabel": "Hold and investigate",
+        "fictional": true,
+        "mechanism": {
+          "vector": "AAV5",
+          "cargo": "DNA encoding artificial microRNA",
+          "normalAndMutantHTT": true,
+          "editsHTTDNA": false,
+          "replicationCompetent": false
+        }
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-amt130",
+      "bounds": {
+        "min": 0,
+        "max": 2,
+        "step": 1
+      },
+      "low": {
+        "value": 0,
+        "label": "Group A − B change",
+        "unit": "synthetic score points",
+        "explanation": "The coded groups have similar mean changes in this invented sample. An interval containing zero is compatible with no average difference; it does not establish equivalence.",
+        "scenario": 0,
+        "scenarioLabel": "Similar trajectories",
+        "trialIndex": 0,
+        "synthetic": true,
+        "dataLabel": "FICTIONAL TEACHING DATA — NOT AMT-130 TRIAL RESULTS",
+        "primaryEndpoint": "Safety and tolerability; this dataset uses invented adverse-event flags",
+        "exploratoryEndpoint": "Change in an invented function score at 12 months (0–100; higher is better)",
+        "population": "26 randomized fictional participants; 16 active (6 low cohort + 10 high cohort) and 10 sham, pooled for teaching only",
+        "analysis": "Complete-case comparison of within-person changes; not an intention-to-treat estimate",
+        "observationWindow": "Original 12-month blinded core design; later external-control analyses are a different comparison",
+        "intervalNote": "Approximate sample intervals assume independent observations and roughly normal changes; they describe fabricated data, not clinical uncertainty about AMT-130.",
+        "limitations": [
+          "Small groups and chance baseline imbalance limit generalisation.",
+          "Active cohorts are pooled only for this lesson; do not infer a dose effect.",
+          "Biomarker change, clinical function and safety answer different questions.",
+          "Sham controls some expectations and observation effects, but does not reproduce every risk of active brain infusion.",
+          "An estimated difference is not proof of safety, approval or clinical benefit."
+        ],
+        "allocationKey": {
+          "A": "AMT-130",
+          "B": "Sham"
+        },
+        "participants": [
+          {
+            "id": "P01",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 72.8,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 72.8
+              },
+              {
+                "month": 3,
+                "score": 71.96
+              },
+              {
+                "month": 6,
+                "score": 71.12
+              },
+              {
+                "month": 12,
+                "score": 69.44
+              }
+            ],
+            "change12": -3.36,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P02",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 59.2,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 59.2
+              },
+              {
+                "month": 3,
+                "score": 57.8
+              },
+              {
+                "month": 6,
+                "score": 56.4
+              },
+              {
+                "month": 12,
+                "score": 53.6
+              }
+            ],
+            "change12": -5.6,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P03",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 73,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 73
+              },
+              {
+                "month": 3,
+                "score": 72.27
+              },
+              {
+                "month": 6,
+                "score": 71.53
+              },
+              {
+                "month": 12,
+                "score": 70.07
+              }
+            ],
+            "change12": -2.93,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P04",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 67.9,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 67.9
+              },
+              {
+                "month": 3,
+                "score": 67.22
+              },
+              {
+                "month": 6,
+                "score": 66.54
+              },
+              {
+                "month": 12,
+                "score": 65.18
+              }
+            ],
+            "change12": -2.72,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P05",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 58.5,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 58.5
+              },
+              {
+                "month": 3,
+                "score": 56.97
+              },
+              {
+                "month": 6,
+                "score": 55.43
+              },
+              {
+                "month": 12,
+                "score": 52.37
+              }
+            ],
+            "change12": -6.13,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P06",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 74.6,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 74.6
+              },
+              {
+                "month": 3,
+                "score": 72.8
+              },
+              {
+                "month": 6,
+                "score": 71
+              },
+              {
+                "month": 12,
+                "score": 67.4
+              }
+            ],
+            "change12": -7.2,
+            "missing12": false,
+            "adverseEvent": true
+          },
+          {
+            "id": "P07",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 63.1,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 63.1
+              },
+              {
+                "month": 3,
+                "score": 62.1
+              },
+              {
+                "month": 6,
+                "score": 61.1
+              },
+              {
+                "month": 12,
+                "score": 59.1
+              }
+            ],
+            "change12": -4,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P08",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 66.7,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 66.7
+              },
+              {
+                "month": 3,
+                "score": 65.43
+              },
+              {
+                "month": 6,
+                "score": 64.17
+              },
+              {
+                "month": 12,
+                "score": 61.63
+              }
+            ],
+            "change12": -5.07,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P09",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 62.6,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 62.6
+              },
+              {
+                "month": 3,
+                "score": 60.96
+              },
+              {
+                "month": 6,
+                "score": 59.32
+              },
+              {
+                "month": 12,
+                "score": 56.04
+              }
+            ],
+            "change12": -6.56,
+            "missing12": false,
+            "adverseEvent": true
+          },
+          {
+            "id": "P10",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 74.2,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 74.2
+              },
+              {
+                "month": 3,
+                "score": 73.44
+              },
+              {
+                "month": 6,
+                "score": 72.68
+              },
+              {
+                "month": 12,
+                "score": 71.16
+              }
+            ],
+            "change12": -3.04,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P11",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 73,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 73
+              },
+              {
+                "month": 3,
+                "score": 71.68
+              },
+              {
+                "month": 6,
+                "score": 70.36
+              },
+              {
+                "month": 12,
+                "score": 67.72
+              }
+            ],
+            "change12": -5.28,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P12",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 64.3,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 64.3
+              },
+              {
+                "month": 3,
+                "score": 62.9
+              },
+              {
+                "month": 6,
+                "score": 61.5
+              },
+              {
+                "month": 12,
+                "score": 58.7
+              }
+            ],
+            "change12": -5.6,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P13",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 59,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 59
+              },
+              {
+                "month": 3,
+                "score": 57.28
+              },
+              {
+                "month": 6,
+                "score": 55.56
+              },
+              {
+                "month": 12,
+                "score": 52.12
+              }
+            ],
+            "change12": -6.88,
+            "missing12": false,
+            "adverseEvent": true
+          },
+          {
+            "id": "P14",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 74.1,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 74.1
+              },
+              {
+                "month": 3,
+                "score": 72.86
+              },
+              {
+                "month": 6,
+                "score": 71.62
+              },
+              {
+                "month": 12,
+                "score": 69.14
+              }
+            ],
+            "change12": -4.96,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P15",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 72.8,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 72.8
+              },
+              {
+                "month": 3,
+                "score": 71.8
+              },
+              {
+                "month": 6,
+                "score": 70.8
+              },
+              {
+                "month": 12,
+                "score": 68.8
+              }
+            ],
+            "change12": -4,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P16",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 65.9,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 65.9
+              },
+              {
+                "month": 3,
+                "score": 64.1
+              },
+              {
+                "month": 6,
+                "score": 62.3
+              },
+              {
+                "month": 12,
+                "score": 58.7
+              }
+            ],
+            "change12": -7.2,
+            "missing12": false,
+            "adverseEvent": true
+          },
+          {
+            "id": "P17",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 62.3,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 62.3
+              },
+              {
+                "month": 3,
+                "score": 61.22
+              },
+              {
+                "month": 6,
+                "score": 60.14
+              },
+              {
+                "month": 12,
+                "score": 57.98
+              }
+            ],
+            "change12": -4.32,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P18",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 67.7,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 67.7
+              },
+              {
+                "month": 3,
+                "score": 66.54
+              },
+              {
+                "month": 6,
+                "score": 65.38
+              },
+              {
+                "month": 12,
+                "score": 63.06
+              }
+            ],
+            "change12": -4.64,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P19",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 68.3,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 68.3
+              },
+              {
+                "month": 3,
+                "score": 67.7
+              },
+              {
+                "month": 6,
+                "score": 67.1
+              },
+              {
+                "month": 12,
+                "score": 65.9
+              }
+            ],
+            "change12": -2.4,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P20",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 58.2,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 58.2
+              },
+              {
+                "month": 3,
+                "score": 57.6
+              },
+              {
+                "month": 6,
+                "score": 57
+              },
+              {
+                "month": 12,
+                "score": 55.8
+              }
+            ],
+            "change12": -2.4,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P21",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 62.6,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 62.6
+              },
+              {
+                "month": 3,
+                "score": 61.68
+              },
+              {
+                "month": 6,
+                "score": 60.76
+              },
+              {
+                "month": 12,
+                "score": 58.92
+              }
+            ],
+            "change12": -3.68,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P22",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 75.8,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 75.8
+              },
+              {
+                "month": 3,
+                "score": 74.93
+              },
+              {
+                "month": 6,
+                "score": 74.07
+              },
+              {
+                "month": 12,
+                "score": 72.33
+              }
+            ],
+            "change12": -3.47,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P23",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 75.3,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 75.3
+              },
+              {
+                "month": 3,
+                "score": 73.82
+              },
+              {
+                "month": 6,
+                "score": 72.34
+              },
+              {
+                "month": 12,
+                "score": 69.38
+              }
+            ],
+            "change12": -5.92,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P24",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 60.9,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 60.9
+              },
+              {
+                "month": 3,
+                "score": 59.77
+              },
+              {
+                "month": 6,
+                "score": 58.63
+              },
+              {
+                "month": 12,
+                "score": 56.37
+              }
+            ],
+            "change12": -4.53,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P25",
+            "armCode": "A",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 65,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 65
+              },
+              {
+                "month": 3,
+                "score": 63.44
+              },
+              {
+                "month": 6,
+                "score": 61.88
+              },
+              {
+                "month": 12,
+                "score": 58.76
+              }
+            ],
+            "change12": -6.24,
+            "missing12": false,
+            "adverseEvent": true
+          },
+          {
+            "id": "P26",
+            "armCode": "B",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 69.8,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 69.8
+              },
+              {
+                "month": 3,
+                "score": 68.13
+              },
+              {
+                "month": 6,
+                "score": 66.47
+              },
+              {
+                "month": 12,
+                "score": 63.13
+              }
+            ],
+            "change12": -6.67,
+            "missing12": false,
+            "adverseEvent": true
+          }
+        ],
+        "groups": [
+          {
+            "code": "A",
+            "randomized": 16,
+            "observed": 16,
+            "missing": 0,
+            "baselineMean": 67.381,
+            "observedBaselineMean": 67.381,
+            "meanChange": -4.8,
+            "sdChange": 1.524,
+            "ciLow": -5.612,
+            "ciHigh": -3.988,
+            "minChange": -7.2,
+            "maxChange": -2.4,
+            "safetyEvents": 4,
+            "safetyDenominator": 16,
+            "timeline": [
+              {
+                "month": 0,
+                "n": 16,
+                "mean": 67.381,
+                "ciLow": 64.651,
+                "ciHigh": 70.112,
+                "meanChange": 0,
+                "changeCiLow": 0,
+                "changeCiHigh": 0
+              },
+              {
+                "month": 3,
+                "n": 16,
+                "mean": 66.181,
+                "ciLow": 63.384,
+                "ciHigh": 68.978,
+                "meanChange": -1.2,
+                "changeCiLow": -1.403,
+                "changeCiHigh": -0.997
+              },
+              {
+                "month": 6,
+                "n": 16,
+                "mean": 64.981,
+                "ciLow": 62.105,
+                "ciHigh": 67.858,
+                "meanChange": -2.4,
+                "changeCiLow": -2.806,
+                "changeCiHigh": -1.994
+              },
+              {
+                "month": 12,
+                "n": 16,
+                "mean": 62.581,
+                "ciLow": 59.512,
+                "ciHigh": 65.651,
+                "meanChange": -4.8,
+                "changeCiLow": -5.612,
+                "changeCiHigh": -3.988
+              }
+            ]
+          },
+          {
+            "code": "B",
+            "randomized": 10,
+            "observed": 10,
+            "missing": 0,
+            "baselineMean": 66.95,
+            "observedBaselineMean": 66.95,
+            "meanChange": -4.8,
+            "sdChange": 1.615,
+            "ciLow": -5.955,
+            "ciHigh": -3.645,
+            "minChange": -7.2,
+            "maxChange": -2.4,
+            "safetyEvents": 2,
+            "safetyDenominator": 10,
+            "timeline": [
+              {
+                "month": 0,
+                "n": 10,
+                "mean": 66.95,
+                "ciLow": 61.833,
+                "ciHigh": 72.067,
+                "meanChange": 0,
+                "changeCiLow": 0,
+                "changeCiHigh": 0
+              },
+              {
+                "month": 3,
+                "n": 10,
+                "mean": 65.75,
+                "ciLow": 60.629,
+                "ciHigh": 70.871,
+                "meanChange": -1.2,
+                "changeCiLow": -1.489,
+                "changeCiHigh": -0.911
+              },
+              {
+                "month": 6,
+                "n": 10,
+                "mean": 64.55,
+                "ciLow": 59.406,
+                "ciHigh": 69.694,
+                "meanChange": -2.4,
+                "changeCiLow": -2.977,
+                "changeCiHigh": -1.823
+              },
+              {
+                "month": 12,
+                "n": 10,
+                "mean": 62.15,
+                "ciLow": 56.916,
+                "ciHigh": 67.384,
+                "meanChange": -4.8,
+                "changeCiLow": -5.955,
+                "changeCiHigh": -3.645
+              }
+            ]
+          }
+        ],
+        "difference": {
+          "estimate": 0,
+          "ciLow": -1.339,
+          "ciHigh": 1.339,
+          "standardError": 0.637,
+          "degreesOfFreedom": 18.4,
+          "nA": 16,
+          "nB": 10,
+          "contrast": "A minus B: mean within-person change from baseline to month 12",
+          "method": "Approximate 95% Welch t interval; fractional degrees of freedom rounded down",
+          "includesZero": true
+        },
+        "missingCount": 0,
+        "randomizedCount": 26,
+        "safetyPopulation": 26,
+        "timepoints": [
+          0,
+          3,
+          6,
+          12
+        ]
+      },
+      "high": {
+        "value": -2.4,
+        "label": "Group A − B change",
+        "unit": "synthetic score points",
+        "explanation": "Eight 12-month scores are missing. The apparent difference uses only people with observed follow-up. Earlier worsening and differential loss to follow-up can bias that comparison; the missing scores must not be treated as zero or as recovery.",
+        "scenario": 2,
+        "scenarioLabel": "Attrition trap",
+        "trialIndex": 1,
+        "synthetic": true,
+        "dataLabel": "FICTIONAL TEACHING DATA — NOT AMT-130 TRIAL RESULTS",
+        "primaryEndpoint": "Safety and tolerability; this dataset uses invented adverse-event flags",
+        "exploratoryEndpoint": "Change in an invented function score at 12 months (0–100; higher is better)",
+        "population": "26 randomized fictional participants; 16 active (6 low cohort + 10 high cohort) and 10 sham, pooled for teaching only",
+        "analysis": "Complete-case comparison of within-person changes; not an intention-to-treat estimate",
+        "observationWindow": "Original 12-month blinded core design; later external-control analyses are a different comparison",
+        "intervalNote": "Approximate sample intervals assume independent observations and roughly normal changes; they describe fabricated data, not clinical uncertainty about AMT-130.",
+        "limitations": [
+          "Small groups and chance baseline imbalance limit generalisation.",
+          "Active cohorts are pooled only for this lesson; do not infer a dose effect.",
+          "Biomarker change, clinical function and safety answer different questions.",
+          "Sham controls some expectations and observation effects, but does not reproduce every risk of active brain infusion.",
+          "An estimated difference is not proof of safety, approval or clinical benefit."
+        ],
+        "allocationKey": {
+          "A": "Sham",
+          "B": "AMT-130"
+        },
+        "participants": [
+          {
+            "id": "P01",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 67.4,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 67.4
+              },
+              {
+                "month": 3,
+                "score": 65.73
+              },
+              {
+                "month": 6,
+                "score": 64.07
+              },
+              {
+                "month": 12,
+                "score": 60.73
+              }
+            ],
+            "change12": -6.67,
+            "missing12": false,
+            "adverseEvent": true
+          },
+          {
+            "id": "P02",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 60.4,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 60.4
+              },
+              {
+                "month": 3,
+                "score": 59.13
+              },
+              {
+                "month": 6,
+                "score": 57.85
+              },
+              {
+                "month": 12,
+                "score": null
+              }
+            ],
+            "change12": null,
+            "missing12": true,
+            "adverseEvent": false
+          },
+          {
+            "id": "P03",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 63.5,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 63.5
+              },
+              {
+                "month": 3,
+                "score": 62.38
+              },
+              {
+                "month": 6,
+                "score": 61.25
+              },
+              {
+                "month": 12,
+                "score": 59
+              }
+            ],
+            "change12": -4.5,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P04",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 72,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 72
+              },
+              {
+                "month": 3,
+                "score": 71.13
+              },
+              {
+                "month": 6,
+                "score": 70.27
+              },
+              {
+                "month": 12,
+                "score": 68.53
+              }
+            ],
+            "change12": -3.47,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P05",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 67.4,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 67.4
+              },
+              {
+                "month": 3,
+                "score": 66.13
+              },
+              {
+                "month": 6,
+                "score": 64.87
+              },
+              {
+                "month": 12,
+                "score": 62.33
+              }
+            ],
+            "change12": -5.07,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P06",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 60.9,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 60.9
+              },
+              {
+                "month": 3,
+                "score": 60.07
+              },
+              {
+                "month": 6,
+                "score": 59.25
+              },
+              {
+                "month": 12,
+                "score": 57.6
+              }
+            ],
+            "change12": -3.3,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P07",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 70.5,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 70.5
+              },
+              {
+                "month": 3,
+                "score": 70.28
+              },
+              {
+                "month": 6,
+                "score": 70.05
+              },
+              {
+                "month": 12,
+                "score": 69.6
+              }
+            ],
+            "change12": -0.9,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P08",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 75.1,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 75.1
+              },
+              {
+                "month": 3,
+                "score": 73.7
+              },
+              {
+                "month": 6,
+                "score": 72.3
+              },
+              {
+                "month": 12,
+                "score": 69.5
+              }
+            ],
+            "change12": -5.6,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P09",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 63,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 63
+              },
+              {
+                "month": 3,
+                "score": 62.48
+              },
+              {
+                "month": 6,
+                "score": 61.95
+              },
+              {
+                "month": 12,
+                "score": 60.9
+              }
+            ],
+            "change12": -2.1,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P10",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 70.7,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 70.7
+              },
+              {
+                "month": 3,
+                "score": 69.97
+              },
+              {
+                "month": 6,
+                "score": 69.23
+              },
+              {
+                "month": 12,
+                "score": 67.77
+              }
+            ],
+            "change12": -2.93,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P11",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 59.5,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 59.5
+              },
+              {
+                "month": 3,
+                "score": 57.48
+              },
+              {
+                "month": 6,
+                "score": 55.45
+              },
+              {
+                "month": 12,
+                "score": null
+              }
+            ],
+            "change12": null,
+            "missing12": true,
+            "adverseEvent": true
+          },
+          {
+            "id": "P12",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 68,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 68
+              },
+              {
+                "month": 3,
+                "score": 66.58
+              },
+              {
+                "month": 6,
+                "score": 65.15
+              },
+              {
+                "month": 12,
+                "score": null
+              }
+            ],
+            "change12": null,
+            "missing12": true,
+            "adverseEvent": false
+          },
+          {
+            "id": "P13",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 66.8,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 66.8
+              },
+              {
+                "month": 3,
+                "score": 66.72
+              },
+              {
+                "month": 6,
+                "score": 66.65
+              },
+              {
+                "month": 12,
+                "score": 66.5
+              }
+            ],
+            "change12": -0.3,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P14",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 70.5,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 70.5
+              },
+              {
+                "month": 3,
+                "score": 68.92
+              },
+              {
+                "month": 6,
+                "score": 67.35
+              },
+              {
+                "month": 12,
+                "score": null
+              }
+            ],
+            "change12": null,
+            "missing12": true,
+            "adverseEvent": false
+          },
+          {
+            "id": "P15",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 59.7,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 59.7
+              },
+              {
+                "month": 3,
+                "score": 57.53
+              },
+              {
+                "month": 6,
+                "score": 55.35
+              },
+              {
+                "month": 12,
+                "score": null
+              }
+            ],
+            "change12": null,
+            "missing12": true,
+            "adverseEvent": true
+          },
+          {
+            "id": "P16",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 60.1,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 60.1
+              },
+              {
+                "month": 3,
+                "score": 59.73
+              },
+              {
+                "month": 6,
+                "score": 59.35
+              },
+              {
+                "month": 12,
+                "score": 58.6
+              }
+            ],
+            "change12": -1.5,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P17",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 61.7,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 61.7
+              },
+              {
+                "month": 3,
+                "score": 59.83
+              },
+              {
+                "month": 6,
+                "score": 57.95
+              },
+              {
+                "month": 12,
+                "score": null
+              }
+            ],
+            "change12": null,
+            "missing12": true,
+            "adverseEvent": true
+          },
+          {
+            "id": "P18",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 74,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 74
+              },
+              {
+                "month": 3,
+                "score": 72.28
+              },
+              {
+                "month": 6,
+                "score": 70.55
+              },
+              {
+                "month": 12,
+                "score": null
+              }
+            ],
+            "change12": null,
+            "missing12": true,
+            "adverseEvent": false
+          },
+          {
+            "id": "P19",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 58.7,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 58.7
+              },
+              {
+                "month": 3,
+                "score": 57.7
+              },
+              {
+                "month": 6,
+                "score": 56.7
+              },
+              {
+                "month": 12,
+                "score": 54.7
+              }
+            ],
+            "change12": -4,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P20",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 67.9,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 67.9
+              },
+              {
+                "month": 3,
+                "score": 66.1
+              },
+              {
+                "month": 6,
+                "score": 64.3
+              },
+              {
+                "month": 12,
+                "score": 60.7
+              }
+            ],
+            "change12": -7.2,
+            "missing12": false,
+            "adverseEvent": true
+          },
+          {
+            "id": "P21",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 61.6,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 61.6
+              },
+              {
+                "month": 3,
+                "score": 61
+              },
+              {
+                "month": 6,
+                "score": 60.4
+              },
+              {
+                "month": 12,
+                "score": 59.2
+              }
+            ],
+            "change12": -2.4,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P22",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 71.5,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 71.5
+              },
+              {
+                "month": 3,
+                "score": 69.17
+              },
+              {
+                "month": 6,
+                "score": 66.85
+              },
+              {
+                "month": 12,
+                "score": null
+              }
+            ],
+            "change12": null,
+            "missing12": true,
+            "adverseEvent": true
+          },
+          {
+            "id": "P23",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "high",
+            "baseline": 65.9,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 65.9
+              },
+              {
+                "month": 3,
+                "score": 64.93
+              },
+              {
+                "month": 6,
+                "score": 63.95
+              },
+              {
+                "month": 12,
+                "score": 62
+              }
+            ],
+            "change12": -3.9,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P24",
+            "armCode": "B",
+            "allocation": "AMT-130",
+            "cohort": "low",
+            "baseline": 75.4,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 75.4
+              },
+              {
+                "month": 3,
+                "score": 74.73
+              },
+              {
+                "month": 6,
+                "score": 74.05
+              },
+              {
+                "month": 12,
+                "score": 72.7
+              }
+            ],
+            "change12": -2.7,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P25",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 65.3,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 65.3
+              },
+              {
+                "month": 3,
+                "score": 63.77
+              },
+              {
+                "month": 6,
+                "score": 62.23
+              },
+              {
+                "month": 12,
+                "score": 59.17
+              }
+            ],
+            "change12": -6.13,
+            "missing12": false,
+            "adverseEvent": false
+          },
+          {
+            "id": "P26",
+            "armCode": "A",
+            "allocation": "Sham",
+            "cohort": "sham",
+            "baseline": 69.5,
+            "outcomes": [
+              {
+                "month": 0,
+                "score": 69.5
+              },
+              {
+                "month": 3,
+                "score": 68.37
+              },
+              {
+                "month": 6,
+                "score": 67.23
+              },
+              {
+                "month": 12,
+                "score": 64.97
+              }
+            ],
+            "change12": -4.53,
+            "missing12": false,
+            "adverseEvent": false
+          }
+        ],
+        "groups": [
+          {
+            "code": "A",
+            "randomized": 10,
+            "observed": 10,
+            "missing": 0,
+            "baselineMean": 67.56,
+            "observedBaselineMean": 67.56,
+            "meanChange": -4.8,
+            "sdChange": 1.615,
+            "ciLow": -5.955,
+            "ciHigh": -3.645,
+            "minChange": -7.2,
+            "maxChange": -2.4,
+            "safetyEvents": 2,
+            "safetyDenominator": 10,
+            "timeline": [
+              {
+                "month": 0,
+                "n": 10,
+                "mean": 67.56,
+                "ciLow": 64.109,
+                "ciHigh": 71.011,
+                "meanChange": 0,
+                "changeCiLow": 0,
+                "changeCiHigh": 0
+              },
+              {
+                "month": 3,
+                "n": 10,
+                "mean": 66.36,
+                "ciLow": 62.949,
+                "ciHigh": 69.771,
+                "meanChange": -1.2,
+                "changeCiLow": -1.489,
+                "changeCiHigh": -0.911
+              },
+              {
+                "month": 6,
+                "n": 10,
+                "mean": 65.16,
+                "ciLow": 61.765,
+                "ciHigh": 68.555,
+                "meanChange": -2.4,
+                "changeCiLow": -2.977,
+                "changeCiHigh": -1.823
+              },
+              {
+                "month": 12,
+                "n": 10,
+                "mean": 62.76,
+                "ciLow": 59.323,
+                "ciHigh": 66.197,
+                "meanChange": -4.8,
+                "changeCiLow": -5.955,
+                "changeCiHigh": -3.645
+              }
+            ]
+          },
+          {
+            "code": "B",
+            "randomized": 16,
+            "observed": 8,
+            "missing": 8,
+            "baselineMean": 65.713,
+            "observedBaselineMean": 65.763,
+            "meanChange": -2.4,
+            "sdChange": 1.47,
+            "ciLow": -3.629,
+            "ciHigh": -1.171,
+            "minChange": -4.5,
+            "maxChange": -0.3,
+            "safetyEvents": 4,
+            "safetyDenominator": 16,
+            "timeline": [
+              {
+                "month": 0,
+                "n": 16,
+                "mean": 65.713,
+                "ciLow": 62.846,
+                "ciHigh": 68.579,
+                "meanChange": 0,
+                "changeCiLow": 0,
+                "changeCiHigh": 0
+              },
+              {
+                "month": 3,
+                "n": 16,
+                "mean": 64.515,
+                "ciLow": 61.601,
+                "ciHigh": 67.429,
+                "meanChange": -1.198,
+                "changeCiLow": -1.578,
+                "changeCiHigh": -0.817
+              },
+              {
+                "month": 6,
+                "n": 16,
+                "mean": 63.313,
+                "ciLow": 60.302,
+                "ciHigh": 66.323,
+                "meanChange": -2.4,
+                "changeCiLow": -3.161,
+                "changeCiHigh": -1.639
+              },
+              {
+                "month": 12,
+                "n": 8,
+                "mean": 63.363,
+                "ciLow": 58.688,
+                "ciHigh": 68.037,
+                "meanChange": -2.4,
+                "changeCiLow": -3.629,
+                "changeCiHigh": -1.171
+              }
+            ]
+          }
+        ],
+        "difference": {
+          "estimate": -2.4,
+          "ciLow": -3.953,
+          "ciHigh": -0.847,
+          "standardError": 0.729,
+          "degreesOfFreedom": 15.7,
+          "nA": 10,
+          "nB": 8,
+          "contrast": "A minus B: mean within-person change from baseline to month 12",
+          "method": "Approximate 95% Welch t interval; fractional degrees of freedom rounded down",
+          "includesZero": false
+        },
+        "missingCount": 8,
+        "randomizedCount": 26,
+        "safetyPopulation": 26,
+        "timepoints": [
+          0,
+          3,
+          6,
+          12
+        ]
+      },
+      "resultRows": 2
+    },
+    {
+      "id": "aaq-antimicrobial",
+      "bounds": {
+        "min": 0,
+        "max": 30,
+        "step": 5
+      },
+      "low": {
+        "value": 6,
+        "label": "Inhibition-zone diameter",
+        "unit": "mm",
+        "explanation": "The 6 mm water-control disc has no halo. Keep organism, inoculum, agar depth and incubation identical. This synthetic dose-response cannot rank clinical effectiveness; diffusion and susceptibility both affect zone size."
+      },
+      "high": {
+        "value": 19.3,
+        "label": "Inhibition-zone diameter",
+        "unit": "mm",
+        "explanation": "The 6 mm water-control disc has no halo. Keep organism, inoculum, agar depth and incubation identical. This synthetic dose-response cannot rank clinical effectiveness; diffusion and susceptibility both affect zone size."
+      },
+      "resultRows": 2
+    }
+  ],
+  "checks": [
+    "All supported parameter values are finite; unit conversions and key biological invariants pass.",
+    "Biomedical, genetics and physiology catalogue filters match the course activities.",
+    "All 15 assessment questions, wrong/right feedback, mode toggles and conclusion notes work.",
+    "15 four-stage practicals complete at both parameter endpoints with finite readings and persistent repeat rows.",
+    "Switching courses preserves GCSE selection and AAQ results.",
+    "CSV export saved (OCR-AAQ-aaq-antimicrobial-results.csv).",
+    "Focus mode and tablet/phone portrait/landscape layouts render without horizontal overflow.",
+    "Reset is scoped to the selected practical.",
+    "Direct AAQ URL loads and no console/page errors occur."
+  ],
+  "screenshots": [
+    "output/playwright/vector-regression/01-course-overview.png",
+    "output/playwright/vector-regression/practical-aaq-microscopy-low.png",
+    "output/playwright/vector-regression/practical-aaq-microscopy-high.png",
+    "output/playwright/vector-regression/practical-aaq-dna-low.png",
+    "output/playwright/vector-regression/practical-aaq-dna-high.png",
+    "output/playwright/vector-regression/practical-aaq-meselson-stahl-low.png",
+    "output/playwright/vector-regression/practical-aaq-meselson-stahl-high.png",
+    "output/playwright/vector-regression/practical-aaq-gel-low.png",
+    "output/playwright/vector-regression/practical-aaq-gel-high.png",
+    "output/playwright/vector-regression/practical-aaq-colorimetry-low.png",
+    "output/playwright/vector-regression/practical-aaq-colorimetry-high.png",
+    "output/playwright/vector-regression/practical-aaq-centrifuge-low.png",
+    "output/playwright/vector-regression/practical-aaq-centrifuge-high.png",
+    "output/playwright/vector-regression/practical-aaq-respiration-low.png",
+    "output/playwright/vector-regression/practical-aaq-respiration-high.png",
+    "output/playwright/vector-regression/practical-aaq-lipase-low.png",
+    "output/playwright/vector-regression/practical-aaq-lipase-high.png",
+    "output/playwright/vector-regression/practical-aaq-foodtests-low.png",
+    "output/playwright/vector-regression/practical-aaq-foodtests-high.png",
+    "output/playwright/vector-regression/practical-aaq-spirometry-low.png",
+    "output/playwright/vector-regression/practical-aaq-spirometry-high.png",
+    "output/playwright/vector-regression/practical-aaq-cardiovascular-low.png",
+    "output/playwright/vector-regression/practical-aaq-cardiovascular-high.png",
+    "output/playwright/vector-regression/practical-aaq-response-low.png",
+    "output/playwright/vector-regression/practical-aaq-response-high.png",
+    "output/playwright/vector-regression/practical-aaq-amt130-vector-low.png",
+    "output/playwright/vector-regression/practical-aaq-amt130-vector-high.png",
+    "output/playwright/vector-regression/practical-aaq-amt130-low.png",
+    "output/playwright/vector-regression/practical-aaq-amt130-high.png",
+    "output/playwright/vector-regression/practical-aaq-antimicrobial-low.png",
+    "output/playwright/vector-regression/practical-aaq-antimicrobial-high.png",
+    "output/playwright/vector-regression/02-focus-mode.png",
+    "output/playwright/vector-regression/responsive-1024x768.png",
+    "output/playwright/vector-regression/responsive-390x844.png",
+    "output/playwright/vector-regression/responsive-844x390.png"
+  ],
+  "errors": []
+}
