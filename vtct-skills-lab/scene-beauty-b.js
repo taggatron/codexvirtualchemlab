@@ -403,36 +403,41 @@ export function buildFaradic() {
   roundedBox(group, 6.4, 0.5, 2.1, 0.2, mat(0xd9d2c4, { rough: 0.45, clearcoat: 0.3, ccRough: 0.4, bumpMap: noiseTexture({ size: 256, seed: 9, octaves: 3, repeat: [4, 2] }), bumpScale: 0.2 }), [-0.1, 0.25, AZ]);
   roundedBox(group, 1.25, 1.0, 1.9, 0.26, fabric(0xf2eee5, { repeat: [1, 1], terry: true }), [-3.0, 1.0, AZ]);
   roundedBox(group, 1.25, 0.1, 1.5, 0.04, fabric(0xdfe6e2, { repeat: [1, 1], terry: true }), [-3.0, 1.52, AZ]).rotation.z = 0.02;
-  // continuous lofted forearm -> wrist -> palm (zero seam gap, anatomical wrist taper & metacarpal flare)
+  // continuous lofted forearm -> wrist -> palm with a smooth translucent anatomical window around the embedded muscle
   const skin = skinMat(SKIN, { bump: 0.45 });
+  const armAlpha = canvasTexture(512, 64, (c, w, h) => {
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+    // Feathered translucent sleeve over the forearm muscle zone (u ≈ 0.13..0.58)
+    const g = c.createLinearGradient(w * 0.09, 0, w * 0.62, 0);
+    g.addColorStop(0.0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.16, 'rgba(72,72,72,1)');
+    g.addColorStop(0.84, 'rgba(72,72,72,1)');
+    g.addColorStop(1.0, 'rgba(255,255,255,1)');
+    c.fillStyle = g; c.fillRect(w * 0.09, 0, w * 0.53, h);
+  }, { repeat: [1, 1], srgb: false });
+  armAlpha.wrapS = armAlpha.wrapT = THREE.ClampToEdgeWrapping;
+  const armSkin = skinMat(SKIN, { bump: 0.45, transparent: true, opacity: 1.0, alphaMap: armAlpha, depthWrite: true });
   const nailM = mat(0xf3d4cc, { rough: 0.18, clearcoat: 0.9, ccRough: 0.08 });
   const arm = new THREE.Mesh(gridGeometry(150, 56, (u, v, p) => {
     const x = lerp(-2.85, 2.90, u), rz = armR(x), ry = armRy(x), th = v * TAU, c = Math.cos(th), s = Math.sin(th);
-    // Subtle ulnar styloid bone prominence at outer wrist + soft dorsal arch on the hand
     const ulnar = 0.022 * gauss(x, 1.88, 0.14) * Math.max(0, -c) * Math.max(0, s);
     const palmSquare = smoothstep((x - 1.95) / 0.55);
     const exp = mix(0.92, 0.72, palmSquare);
     p[0] = x;
     p[2] = AZ + rz * sgnPow(c, exp) - ulnar * 0.4;
     p[1] = armCy(x) + ry * sgnPow(s, exp) + ulnar - 0.022 * ry * Math.max(0, -s);
-    p[3] = u * 6; p[4] = v * 2;
-  }, { poles: true, seam: true }), skin);
-  arm.castShadow = true; arm.receiveShadow = true; group.add(arm);
+    p[3] = u; p[4] = v;
+  }, { poles: true, seam: true }), armSkin);
+  arm.castShadow = true; arm.receiveShadow = true; arm.renderOrder = 2; group.add(arm);
 
-  // Subtle extensor tendons running smoothly across the distal forearm and wrist
-  for (const dz of [-0.10, 0, 0.10]) {
-    const cord = sphere(group, 1, skin, [1.55, armCy(1.55) + armRy(1.55) - 0.01, AZ + dz], [0.58, 0.022, 0.032], 14);
-    cord.castShadow = false;
-  }
-
-  // Sculpted fingers & thumb emerging seamlessly from the continuous palm/knuckles
+  // Sculpted wider, naturally proportioned fingers & thumb emerging seamlessly from the continuous palm
   const handY = armCy(2.72);
-  [[-0.27, 0.44, 0.056], [-0.09, 0.52, 0.060], [0.09, 0.49, 0.059], [0.26, 0.39, 0.050]].forEach(([dz, len, r0]) => {
-    const f = new THREE.Group(); f.position.set(2.79, handY + 0.005, AZ + dz); group.add(f);
+  [[-0.245, 0.48, 0.078], [-0.082, 0.57, 0.083], [0.085, 0.54, 0.081], [0.238, 0.43, 0.068]].forEach(([dz, len, r0]) => {
+    const f = new THREE.Group(); f.position.set(2.78, handY + 0.005, AZ + dz); group.add(f);
     const seg = [len * 0.42, len * 0.32, len * 0.26]; let px = 0;
     seg.forEach((l, i) => {
       const rad = r0 * (1 - i * 0.11);
-      add(f, new THREE.CapsuleGeometry(rad, Math.max(0.03, l - rad * 1.15), 6, 14), skin, [px + l / 2, -i * 0.012, 0], [0, 0, PI / 2]);
+      add(f, new THREE.CapsuleGeometry(rad, Math.max(0.03, l - rad * 1.05), 6, 14), skin, [px + l / 2, -i * 0.012, 0], [0, 0, PI / 2]);
       if (i === 2) {
         const nail = sphere(f, rad * 0.84, nailM, [px + l * 0.64, rad * 0.82 - i * 0.012, 0], [1.05, 0.22, 0.85], 12);
         nail.castShadow = false;
@@ -440,19 +445,19 @@ export function buildFaradic() {
       px += l;
     });
   });
-  const thumb = new THREE.Group(); thumb.position.set(2.38, handY - 0.015, AZ + 0.32); thumb.rotation.set(0.04, -0.58, -0.05); group.add(thumb);
-  add(thumb, new THREE.CapsuleGeometry(0.068, 0.16, 6, 14), skin, [0.12, 0, 0], [0, 0, PI / 2]);
-  add(thumb, new THREE.CapsuleGeometry(0.058, 0.13, 6, 14), skin, [0.32, -0.01, 0], [0, 0, PI / 2]);
-  const tNail = sphere(thumb, 0.048, nailM, [0.39, 0.042, 0], [1.05, 0.22, 0.85], 12); tNail.castShadow = false;
+  const thumb = new THREE.Group(); thumb.position.set(2.34, handY - 0.012, AZ + 0.32); thumb.rotation.set(0.04, -0.56, -0.05); group.add(thumb);
+  add(thumb, new THREE.CapsuleGeometry(0.086, 0.18, 6, 14), skin, [0.13, 0, 0], [0, 0, PI / 2]);
+  add(thumb, new THREE.CapsuleGeometry(0.075, 0.14, 6, 14), skin, [0.34, -0.01, 0], [0, 0, PI / 2]);
+  const tNail = sphere(thumb, 0.060, nailM, [0.42, 0.055, 0], [1.05, 0.22, 0.85], 12); tNail.castShadow = false;
 
-  // muscle belly: sculpted spindle that bulges with tension
-  const xm = -0.8, ytop = armCy(xm) + armRy(xm);
+  // muscle belly embedded INSIDE the translucent forearm so contractions are clearly visible through the skin
+  const xm = -0.8, ymid = armCy(xm) + 0.05;
   const musGeo = new THREE.SphereGeometry(1, 72, 40); musGeo.rotateZ(PI / 2);
   { const pos = musGeo.attributes.position; for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), k = Math.pow(Math.max(0, 1 - px * px), 0.18); pos.setY(i, pos.getY(i) * k); pos.setZ(i, pos.getZ(i) * k * (1 + 0.1 * Math.cos(px * 5))); } musGeo.computeVertexNormals(); }
-  const fibre = canvasTexture(256, 256, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); const r = rng(33); for (let i = 0; i < 260; i++) { c.strokeStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${0.05 + r() * 0.12})`; c.lineWidth = 1 + r() * 2.5; const y = r() * h; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 10, w * 0.7, y + (r() - 0.5) * 10, w, y + (r() - 0.5) * 8); c.stroke(); } }, { srgb: false, repeat: [1, 1] });
-  const muscleMat = skinMat(0xdba08c, { bump: 0.9, bumpMap: fibre });
-  const muscle = new THREE.Mesh(musGeo, muscleMat); muscle.position.set(xm, ytop - 0.12, AZ); muscle.castShadow = true; muscle.receiveShadow = true; group.add(muscle);
-  const flushA = new THREE.Color(0xdba08c), flushB = new THREE.Color(0xe0584a);
+  const fibre = canvasTexture(256, 256, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); const r = rng(33); for (let i = 0; i < 260; i++) { c.strokeStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${0.08 + r() * 0.16})`; c.lineWidth = 1 + r() * 2.5; const y = r() * h; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 10, w * 0.7, y + (r() - 0.5) * 10, w, y + (r() - 0.5) * 8); c.stroke(); } }, { srgb: false, repeat: [1, 1] });
+  const muscleMat = mat(0xb63a35, { rough: 0.42, clearcoat: 0.35, ccRough: 0.3, bumpMap: fibre, bumpScale: 1.1 });
+  const muscle = new THREE.Mesh(musGeo, muscleMat); muscle.position.set(xm, ymid, AZ); muscle.castShadow = false; muscle.receiveShadow = true; muscle.renderOrder = 1; group.add(muscle);
+  const flushA = new THREE.Color(0xb63a35), flushB = new THREE.Color(0xe64538);
   // gel electrode pads with snap studs and leads
   const gel = mat(0x8fb3c4, { rough: 0.25, clearcoat: 0.8, ccRough: 0.2, opacity: 0.95 }), foam = fabric(0xf3f1ec, { repeat: [1, 1], terry: false, bump: 0.5 });
   const padX = [xm - 1.2, xm + 1.2], studs = [];
@@ -512,8 +517,8 @@ export function buildFaradic() {
       }
       trace.userData.set(pts, 0.03, 0.54); traceGlow.userData.set(pts, 0.1, 0.538);
       const F = active ? tension(x, sim) : 0;
-      muscle.scale.set(1.1 * (1 - 0.1 * F), 0.26 + 0.2 * F, 0.4 + 0.18 * F);
-      muscle.position.y = ytop - 0.12 + 0.04 * F;
+      muscle.scale.set(1.18 * (1 - 0.11 * F), 0.32 + 0.14 * F, 0.38 + 0.14 * F);
+      muscle.position.y = ymid + 0.04 * F;
       muscleMat.color.copy(flushA).lerp(flushB, clamp(F));
       led.emissiveIntensity = active ? 0.2 + 3 * clamp(F) : 0.2; ledGlow.material.opacity = active ? 0.8 * clamp(F) : 0;
       label.userData.setText(s < 0.1 ? 'Place pads on the motor points' : `${x} Hz · ${r.contraction}`);
