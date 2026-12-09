@@ -604,12 +604,16 @@ export function makeHead({ skin = 0xe8b99a, hair = null, eyes = true, brows = tr
   }
   if (eyes) {
     const lashMat = hairMat(browColor, { rough: 0.35 });
+    const caruncleMat = mat(0xd88880, { rough: 0.14, clearcoat: 1.0, ccRough: 0.04, sheen: 0.3, sheenColor: 0xffc8c0 });
     const eyeAspect = 1.24;
     for (const s of [-1, 1]) {
       const eye = makeEye(0.104, { aspect: eyeAspect });
       eye.position.set(s * 0.365 * HEAD_RADII[0], 0.055 * HEAD_RADII[1], 0.725 * HEAD_RADII[2]);
       eye.rotation.y = s * 0.09;
       g.add(eye);
+      // Inner tear bump (lacrimal caruncle) clearly visible in the medial canthus
+      const caruncle = sphere(eye, 0.024, caruncleMat, [-s * 0.104 * eyeAspect * 0.76, -0.010, 0.104 * 0.76], [1.15, 0.78, 0.85], 14);
+      caruncle.castShadow = false;
       // Sculpted almond / ovoid upper & lower eyelids meeting at the inner & outer corners
       const rxU = 0.114 * eyeAspect, ryU = 0.116, rzU = 0.114;
       const upper = new THREE.Mesh(almondLidGeometry(rxU, ryU, rzU, true, s), plain);

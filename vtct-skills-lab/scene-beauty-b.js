@@ -287,16 +287,29 @@ export function buildGalvanic() {
     p[0] = -0.8 + W * wr * sgnPow(Math.cos(th), 0.85); p[1] = y; p[2] = -0.06 + D * wr * sgnPow(Math.sin(th), 0.85) + (Math.sin(th) > 0 ? 0.05 * gauss(y, 0.3, 0.2) : 0);
   }, { uvScale: [2.2, 14], poles: false }), towelM); bust.castShadow = true; bust.receiveShadow = true; group.add(bust);
   torus(group, 0.52, 0.11, towelM, [-0.8, 0.66, -0.06], [PI / 2, 0, 0]);
-  // roller electrode held against the cheek
-  const A = V3(-0.3, 2.28, 1.0), dir = V3(0.85, 0.45, 0.35).normalize(), HL = 1.6;
+  // roller electrode that glides smoothly around the face during treatment
+  const A = V3(-0.32, 2.28, 0.96), dir = V3(0.85, 0.42, 0.36).normalize(), HL = 1.6;
   const rig = new THREE.Group(); rig.position.copy(A); rig.quaternion.setFromUnitVectors(V3(0, 1, 0), dir); group.add(rig);
-  sphere(rig, 0.17, chrome(), [0, 0, 0], undefined, 40);
+  const rollerBall = sphere(rig, 0.17, chrome(), [0, 0, 0], undefined, 40);
+  // Subtle equatorial groove on the chrome ball so its rolling spin is visibly clear
+  torus(rollerBall, 0.168, 0.009, metalMat(0x8a9299, { rough: 0.25 }), [0, 0, 0], [0, PI / 2, 0]);
   cylinder(rig, 0.02, 0.02, 0.46, chrome(), [0, 0, 0], [0, 0, PI / 2], 12);
   for (const sx of [-1, 1]) { cylinder(rig, 0.022, 0.022, 0.5, chrome(), [sx * 0.22, 0.25, 0], undefined, 12); sphere(rig, 0.04, chrome(), [sx * 0.22, 0, 0], undefined, 12); }
   lathe(rig, [[0.001, 0.46], [0.13, 0.46], [0.14, 0.52], [0.1, 0.58], [0.11, 0.7], [0.17, 0.95], [0.2, 1.25], [0.17, 1.52], [0.12, 1.6], [0.001, 1.62]], mat(0x24262a, { rough: 0.55, clearcoat: 0.2 }), [0, 0, 0], undefined, 40);
   for (let i = 0; i < 7; i++) torus(rig, 0.185 + (i < 4 ? i * 0.006 : (6 - i) * 0.008), 0.012, rubber(0x18191c), [0, 0.88 + i * 0.075, 0], [PI / 2, 0, 0]).castShadow = false;
   torus(rig, 0.155, 0.02, chrome(), [0, 0.56, 0], [PI / 2, 0, 0]);
   const handleEnd = A.clone().addScaledVector(dir, HL + 0.02);
+  // Closed facial glide path hugging the cheeks, jawline, and forehead (head centred at [-0.8, 2.5, 0])
+  const rollPath = new THREE.CatmullRomCurve3([
+    V3(-0.34, 2.30, 0.94), // right cheek
+    V3(-0.38, 1.98, 0.86), // right jawline
+    V3(-0.62, 1.84, 0.94), // chin sweep
+    V3(-1.18, 2.02, 0.86), // left jawline
+    V3(-1.26, 2.36, 0.92), // left cheek
+    V3(-1.08, 2.86, 0.90), // left forehead
+    V3(-0.56, 2.84, 0.92), // right forehead
+  ], true);
+  const upVec = V3(0, 1, 0), tmpDir = V3(), prevA = A.clone();
   // desktop unit
   const unitPos = [3.0, 0.07, 0.0], uRot = -0.3, unit = new THREE.Group(); unit.position.set(...unitPos); unit.rotation.y = uRot; group.add(unit);
   feet(unit, 2.5, 1.3, -0.07, 0.08);
@@ -323,8 +336,33 @@ export function buildGalvanic() {
   roundedBox(plate, 0.96, 0.07, 0.8, 0.03, mat(0x8fa7b3, { rough: 1, sheen: 0.6, bumpMap: noiseTexture({ size: 256, seed: 14, octaves: 5, repeat: [4, 4] }), bumpScale: 2.0 }), [-0.06, 0.055, 0]);
   roundedBox(plate, 0.34, 0.045, 0.34, 0.015, rubber(0x222428), [0.62, 0, 0]); cylinder(plate, 0.075, 0.075, 0.06, chrome(), [0.66, 0.05, 0], undefined, 20); sphere(plate, 0.05, chrome(), [0.66, 0.085, 0], undefined, 14);
   plate.updateMatrixWorld(true); const stud = V3(0.66, 0.1, 0).applyMatrix4(plate.matrixWorld);
-  // leads: smooth red lead from the roller, coiled black lead from the plate
-  tube(group, [handleEnd.toArray(), [1.7, 3.0, 1.7], [2.3, 2.1, 1.65], [red.x - 0.1, 1.0, red.z + 0.6], red.toArray()], 0.032, rubber(0xb3261e, { rough: 0.35 }), 80, 10);
+  // leads: dynamic red lead from the moving roller (in-place vertex update, zero allocation) + coiled black lead from the plate
+  const leadPts = [handleEnd.clone(), V3(1.7, 3.0, 1.7), V3(2.3, 2.1, 1.65), V3(red.x - 0.1, 1.0, red.z + 0.6), red.clone()];
+  const leadCurve = new THREE.CatmullRomCurve3(leadPts);
+  const LEAD_SEG = 44, LEAD_RAD = 8, LEAD_R = 0.032;
+  const redLeadMesh = new THREE.Mesh(new THREE.TubeGeometry(leadCurve, LEAD_SEG, LEAD_R, LEAD_RAD, false), rubber(0xb3261e, { rough: 0.35 }));
+  redLeadMesh.castShadow = true; group.add(redLeadMesh);
+  const lpPos = redLeadMesh.geometry.attributes.position, lpNor = redLeadMesh.geometry.attributes.normal;
+  const lP = V3(), lT = V3(), lN = V3(), lB = V3(), lUp = V3(0, 1, 0), lSide = V3(1, 0, 0);
+  function updateRedLead() {
+    leadPts[0].copy(handleEnd);
+    leadPts[1].set(mix(handleEnd.x, 1.8, 0.55), Math.max(2.1, handleEnd.y + 0.35), Math.max(1.5, handleEnd.z + 0.35));
+    let vi = 0;
+    for (let i = 0; i <= LEAD_SEG; i++) {
+      const u = i / LEAD_SEG;
+      leadCurve.getPoint(u, lP); leadCurve.getTangent(u, lT).normalize();
+      lN.crossVectors(lT, Math.abs(lT.y) > 0.92 ? lSide : lUp).normalize();
+      lB.crossVectors(lT, lN).normalize();
+      for (let j = 0; j <= LEAD_RAD; j++) {
+        const a = (j / LEAD_RAD) * TAU, ca = Math.cos(a), sa = Math.sin(a);
+        const nx = lN.x * ca + lB.x * sa, ny = lN.y * ca + lB.y * sa, nz = lN.z * ca + lB.z * sa;
+        lpPos.setXYZ(vi, lP.x + nx * LEAD_R, lP.y + ny * LEAD_R, lP.z + nz * LEAD_R);
+        lpNor.setXYZ(vi, nx, ny, nz);
+        vi++;
+      }
+    }
+    lpPos.needsUpdate = true; lpNor.needsUpdate = true;
+  }
   plug(group, red.clone().add(V3(0, 0, -0.08)).toArray(), [0, 0, -1], { color: 0xb3261e });
   { const cv = curveOf([stud.toArray(), [0.95, 0.4, 0.15], [1.3, 0.08, 0.75], [1.9, 0.06, 1.2], [2.5, 0.06, 1.2], [blk.x - 0.1, 0.12, blk.z + 0.5], blk.toArray()]);
     const cg = new THREE.Mesh(coilGeometry(cv, { coilR: 0.05, turns: 34, tubeR: 0.014, seg: 560, radial: 5 }), rubber(0x1a1a1d, { rough: 0.45 })); cg.castShadow = true; group.add(cg);
@@ -355,6 +393,19 @@ export function buildGalvanic() {
     apply({ x, r }, s, t) {
       gauge.userData.set(x * s);
       const active = s > 0.3, speed = 0.25 + x * 1.2;
+      // Smoothly glide and spin the roller electrode across the mannequin's face when active
+      prevA.copy(A);
+      if (active) {
+        const u = (t * 0.11) % 1;
+        rollPath.getPointAt(u, A);
+        // Point handle outward and gently toward the right so it clears the face & connects naturally to the red lead
+        tmpDir.set((A.x + 0.8) * 0.65 + 0.62, (A.y - 2.35) * 0.45 + 0.38, 0.48).normalize();
+        rig.position.copy(A);
+        rig.quaternion.setFromUnitVectors(upVec, tmpDir);
+        rollerBall.rotation.x += A.distanceTo(prevA) / 0.17;
+        handleEnd.copy(A).addScaledVector(tmpDir, HL + 0.02);
+        updateRedLead();
+      }
       for (let i = 0; i < ions.length; i++) {
         const f = (t * speed * 0.5 + i / ions.length) % 1, q = 1 - f, ox = Math.sin(i * 3 + t) * 0.05, oy = Math.cos(i * 2 + t) * 0.05;
         const px = q * q * A.x + 2 * q * f * C.x + f * f * B.x + ox, py = q * q * A.y + 2 * q * f * C.y + f * f * B.y + oy, pz = q * q * A.z + 2 * q * f * C.z + f * f * B.z + Math.sin(i * 1.7 + t * 1.3) * 0.05;
