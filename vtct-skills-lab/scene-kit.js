@@ -295,9 +295,9 @@ function sculptHeadGeometry() {
     const lowerTaper = smoothstep((-y - 0.14) / 0.92);
     const jawAngle = Math.exp(-(((y + 0.44) / 0.24) ** 2)) * smoothstep((ax - 0.30) / 0.35) * Math.exp(-(((z - 0.08) / 0.48) ** 2));
     x *= (1 - 0.24 * lowerTaper) + 0.065 * jawAngle;
-    // Bring the lower jaw and chin forward so the profile is balanced (not receding)
+    // Bring the lower jaw and chin forward smoothly so the profile is balanced (not receding)
     const jawForward = smoothstep((-y - 0.22) / 0.55) * smoothstep((y + 0.98) / 0.22) * smoothstep((z + 0.05) / 0.55);
-    z += 0.155 * jawForward;
+    z += 0.14 * jawForward;
     // Tuck submental plane cleanly under the chin toward the neck
     if (y < -0.62 && z < 0.42) {
       const submental = smoothstep((-y - 0.62) / 0.34) * smoothstep((0.42 - z) / 0.42);
@@ -312,10 +312,10 @@ function sculptHeadGeometry() {
       dz += gauss(ax, y, z, 0.28, 0.21, 0.88, 0.24, 0.065, 0.3, 0.055); // brow ridge
       dz -= gauss(ax, y, z, 0.0, 0.13, 0.94, 0.085, 0.065, 0.2, 0.025); // nasion dip between brows
 
-      // Recessed orbital sockets at head midline (y ≈ 0.05)
-      const orbit = gauss(ax, y, z, 0.33, 0.055, 0.90, 0.155, 0.095, 0.25, 1);
+      // Recessed orbital sockets at head midline (y ≈ 0.05), naturally spaced
+      const orbit = gauss(ax, y, z, 0.375, 0.055, 0.88, 0.16, 0.095, 0.25, 1);
       dz -= orbit * 0.105;
-      ao += orbit * 0.16;
+      ao += orbit * 0.15;
 
       // Cheekbones (zygomatic arch) & subtle cheek hollow
       dz += gauss(ax, y, z, 0.50, -0.07, 0.74, 0.19, 0.14, 0.32, 0.055);
@@ -324,12 +324,12 @@ function sculptHeadGeometry() {
       dz -= gauss(ax, y, z, 0.42, -0.34, 0.80, 0.18, 0.14, 0.3, 0.032); // buccal hollow
       ao += gauss(ax, y, z, 0.22, -0.26, 0.88, 0.08, 0.12, 0.2, 0.08);  // soft nasolabial shadow
 
-      // Nose: straight dorsum/bridge sloping into sculpted tip + alar wings + recessed nostrils
+      // Nose: straight dorsum/bridge sloping into a softly rounded nasal tip + alar wings + recessed nostrils
       const bridgeY = clamp((0.12 - y) / 0.31, 0, 1);
-      const bridgeMask = Math.exp(-(((ax) / (0.065 + 0.025 * bridgeY)) ** 2)) * smoothstep((y + 0.24) / 0.06) * smoothstep((0.15 - y) / 0.08);
-      dz += (0.045 + 0.175 * bridgeY) * bridgeMask;
-      dz += gauss(ax, y, z, 0.0, -0.195, 0.94, 0.085, 0.065, 0.25, 0.075); // nasal tip
-      dz += gauss(ax, y, z, 0.125, -0.215, 0.92, 0.062, 0.048, 0.22, 0.068); // alar wings
+      const bridgeMask = Math.exp(-(((ax) / (0.072 + 0.032 * bridgeY)) ** 2)) * smoothstep((y + 0.24) / 0.065) * smoothstep((0.15 - y) / 0.08);
+      dz += (0.04 + 0.135 * bridgeY) * bridgeMask;
+      dz += gauss(ax, y, z, 0.0, -0.195, 0.94, 0.105, 0.08, 0.26, 0.048); // softly rounded nasal tip
+      dz += gauss(ax, y, z, 0.128, -0.215, 0.92, 0.068, 0.052, 0.22, 0.058); // alar wings
       dz -= gauss(ax, y, z, 0.17, -0.21, 0.91, 0.035, 0.045, 0.2, 0.022);    // alar crease
       const nostril = gauss(ax, y, z, 0.072, -0.248, 0.93, 0.038, 0.022, 0.18, 1);
       dz -= nostril * 0.05;
@@ -348,10 +348,10 @@ function sculptHeadGeometry() {
       lip += clamp(upperLip * 0.92 + lowerLip * 0.92, 0, 1);
       ao += mouthLine * 0.48 + gauss(ax, y, z, 0.22, -0.448, 0.86, 0.032, 0.022, 0.2, 0.28); // oral commissures
 
-      // Mentolabial fold & sculpted forward chin
-      dz -= gauss(ax, y, z, 0.0, -0.595, 0.85, 0.17, 0.048, 0.25, 0.038);
-      ao += gauss(ax, y, z, 0.0, -0.595, 0.85, 0.15, 0.045, 0.25, 0.10);
-      dz += gauss(ax, y, z, 0.0, -0.755, 0.76, 0.185, 0.135, 0.32, 0.145);
+      // Mentolabial fold & softly rounded forward chin
+      dz -= gauss(ax, y, z, 0.0, -0.595, 0.85, 0.18, 0.048, 0.25, 0.034);
+      ao += gauss(ax, y, z, 0.0, -0.595, 0.85, 0.16, 0.045, 0.25, 0.09);
+      dz += gauss(ax, y, z, 0.0, -0.755, 0.76, 0.245, 0.145, 0.34, 0.092);
     }
 
     const px = (x * (1 + dr)) * HEAD_RADII[0];
@@ -424,7 +424,7 @@ const browStrands = (side, seed) => {
   const r = rng(seed), out = [];
   for (let i = 0; i < 145; i++) {
     const u = r();
-    const x = side * (0.125 + u * 0.31);
+    const x = side * (0.145 + u * 0.315);
     const arch = Math.sin(u * Math.PI * 0.88) * 0.068 - u * 0.032;
     const y = (0.205 + arch + (r() - 0.5) * 0.038) * HEAD_RADII[1];
     // Conform z smoothly to the sculpted brow-ridge curvature
@@ -503,8 +503,8 @@ export function makeHead({ skin = 0xe8b99a, hair = null, eyes = true, brows = tr
     const lashMat = hairMat(browColor, { rough: 0.35 });
     for (const s of [-1, 1]) {
       const eye = makeEye(0.106);
-      eye.position.set(s * 0.315 * HEAD_RADII[0], 0.055 * HEAD_RADII[1], 0.745 * HEAD_RADII[2]);
-      eye.rotation.y = s * 0.06;
+      eye.position.set(s * 0.365 * HEAD_RADII[0], 0.055 * HEAD_RADII[1], 0.725 * HEAD_RADII[2]);
+      eye.rotation.y = s * 0.08;
       g.add(eye);
       // Calm, relaxed almond upper & lower eyelids
       const upper = new THREE.Mesh(new THREE.SphereGeometry(0.119, 28, 16, 0, Math.PI * 2, 0, 1.46), plain);
