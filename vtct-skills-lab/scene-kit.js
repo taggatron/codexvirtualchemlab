@@ -437,24 +437,83 @@ const browStrands = (side, seed) => {
   }
   return out;
 };
-const upperLashStrands = (eyePos, r, aspect, side, seed) => {
+// Eyelashes rooted along the exact v = 0 top margin of almondLidGeometry (in eye-local coordinates).
+const upperLashStrands = (rx, ry, rz, side, seed) => {
   const rnd = rng(seed), out = [];
-  for (let i = 0; i < 40; i++) {
-    const u = i / 39;
-    const a = lerp(-1.02, 1.02, u);
-    const arch = Math.cos(a * 0.92);
-    const lx = eyePos.x + Math.sin(a) * r * aspect * 1.02;
-    const ly = eyePos.y + r * (0.40 * arch + 0.06 * side * Math.sin(a));
-    const lz = eyePos.z + Math.cos(a) * r * 0.98;
-    const len = 0.036 + 0.024 * Math.sin(u * Math.PI) + (side * a > 0 ? 0.012 : 0);
+  for (let i = 0; i < 42; i++) {
+    const u = i / 41;
+    const a = lerp(-1.05, 1.05, u);
+    const corner = Math.max(0, Math.cos((a / 1.22) * (Math.PI * 0.5)));
+    const lift = 0.065 * side * Math.sin(a);
+    const ny = 0.44 * Math.pow(corner, 0.85) + lift;
+    const nx = Math.sin(a);
+    const nz = Math.sqrt(Math.max(0.02, 1 - Math.min(0.98, (nx / 1.16) ** 2 + (ny / 1.22) ** 2))) * 1.03;
+    const lx = nx * rx, ly = ny * ry, lz = nz * rz;
+    const len = 0.030 + 0.024 * Math.sin(u * Math.PI) + (side * a > 0 ? 0.011 : 0);
     out.push([
       [lx, ly, lz],
-      [lx + Math.sin(a) * len * 0.45, ly + len * 0.24, lz + len * 0.68],
-      [lx + Math.sin(a) * len * 0.85, ly + len * 0.62 + (rnd() - 0.5) * 0.008, lz + len * 0.85],
+      [lx + Math.sin(a) * len * 0.35, ly + len * 0.18, lz + len * 0.68],
+      [lx + Math.sin(a) * len * 0.72, ly + len * 0.58 + (rnd() - 0.5) * 0.006, lz + len * 0.88],
     ]);
   }
   return out;
 };
+// Single continuous sculpted anatomical ear (helix rim, scapha, antihelix, recessed concha/canal, tragus, earlobe).
+function sculptEarGeometry(side) {
+  const g = new THREE.SphereGeometry(1, 56, 40), pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const ux = pos.getX(i), uy = pos.getY(i), uz = pos.getZ(i);
+    // Ear local coords: y = height (-1 lobe to +1 top helix), z = front(+)/back(-), x*side = outward(+)
+    const out = ux * side; // +1 = lateral (outer) ear face, -1 = medial (back of ear)
+    // Ear outline shape: wider at top helix, tapered gently into rounded fleshy earlobe at bottom
+    const topFlare = 1 + 0.20 * smoothstep((uy - 0.05) / 0.75) - 0.22 * smoothstep((-uy - 0.25) / 0.7);
+    let y = uy * 0.235;
+    let z = (uz * 0.125 * topFlare) - 0.028 * uy; // slight backward tilt at top
+    // Cup the outer ear subtly outward toward the back rim, tucked in at the front attachment
+    let x = out * 0.036 + smoothstep((-uz + 0.15) / 1.1) * 0.048;
+
+    let ao = 0;
+    if (out > -0.1) {
+      const m = smoothstep((out + 0.1) / 0.5);
+      // 1. Rolled outer helix rim around the top and posterior edge
+      const rimDist = Math.hypot((uz + 0.08) / 0.88, (uy - 0.06) / 0.96);
+      const helixArc = Math.exp(-(((rimDist - 0.86) / 0.15) ** 2)) * smoothstep((uy + 0.62) / 0.35) * smoothstep((0.55 - uz) / 0.45);
+      x += 0.028 * helixArc * m;
+
+      // 2. Scapha groove just inside the helix
+      const scapha = Math.exp(-(((rimDist - 0.68) / 0.12) ** 2)) * smoothstep((uy + 0.35) / 0.4) * smoothstep((0.25 - uz) / 0.4);
+      x -= 0.014 * scapha * m;
+      ao += 0.16 * scapha * m;
+
+      // 3. Antihelix ridge curving inside the scapha
+      const antihelix = Math.exp(-(((rimDist - 0.50) / 0.13) ** 2)) * smoothstep((uy + 0.38) / 0.35) * smoothstep((0.22 - uz) / 0.4);
+      x += 0.018 * antihelix * m;
+
+      // 4. Deep recessed concha bowl & dark ear canal (meatus) at lower-anterior centre
+      const concha = Math.exp(-(((uz - 0.12) / 0.32) ** 2 + ((uy + 0.08) / 0.34) ** 2));
+      const canal = Math.exp(-(((uz - 0.26) / 0.16) ** 2 + ((uy + 0.12) / 0.16) ** 2));
+      x -= (0.038 * concha + 0.030 * canal) * m;
+      ao += (0.28 * concha + 0.52 * canal) * m;
+
+      // 5. Tragus (small cartilaginous flap projecting backward over the front of the ear canal)
+      const tragus = Math.exp(-(((uz - 0.52) / 0.18) ** 2 + ((uy + 0.12) / 0.18) ** 2));
+      x += 0.026 * tragus * m;
+
+      // 6. Soft fleshy earlobe (lobule) at the bottom
+      const lobe = Math.exp(-(((uy + 0.78) / 0.26) ** 2 + ((uz - 0.05) / 0.45) ** 2));
+      x += 0.014 * lobe * m;
+    }
+
+    pos.setXYZ(i, x * side, y, z);
+    const dk = clamp(ao, 0, 0.75);
+    col[i * 3] = 1 - dk * 0.24;
+    col[i * 3 + 1] = 1 - dk * 0.32;
+    col[i * 3 + 2] = 1 - dk * 0.34;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
 // Almond/ovoid eyelid shell wrapping the eyeball and pinching cleanly into medial & lateral canthi.
 function almondLidGeometry(rx, ry, rz, isUpper, side) {
   const segU = 36, segV = 12;
@@ -499,6 +558,9 @@ export function makeScalpHair({ color = 0x4a2f1c, length = 0.5, count = 2400, gr
     const sx = Math.sin(theta) * Math.sin(phi), cy = Math.cos(theta), sz = Math.sin(theta) * Math.cos(phi);
     if (cy > 0.55 && Math.abs(sx * A - part) < 0.03 && sz > 0) continue;
     p.set(sx * A * 1.02, cy * B * 1.02, sz * C * 1.02);
+    // Keep hair roots cleanly outside the ear attachment zone (no hair growing out of ears)
+    const earAx = Math.abs(p.x), earDy = p.y + 0.04, earDz = p.z + 0.08;
+    if (earAx > 0.52 && ((earDy / 0.30) ** 2 + (earDz / 0.22) ** 2) < 1.0) continue;
     n.set(p.x / (A * A), p.y / (B * B), p.z / (C * C)).normalize();
     d.copy(n).multiplyScalar(0.55).add(new THREE.Vector3(0, -0.45, 0)).normalize();
     const seg = length * (0.85 + r() * 0.3) / steps, pts = [[p.x, p.y, p.z]], ph = r() * 6.28;
@@ -506,6 +568,14 @@ export function makeScalpHair({ color = 0x4a2f1c, length = 0.5, count = 2400, gr
       d.lerp(down, (0.12 + k / steps) * (0.35 + gravity * 3)).normalize();
       if (curl) { d.x += Math.sin(k * 1.3 + ph) * curl; d.z += Math.cos(k * 1.3 + ph) * curl; d.normalize(); }
       p.addScaledVector(d, seg);
+      // Deflect strands smoothly around the ears (sweeping behind or in front, never through the ear/canal)
+      const ex = Math.abs(p.x) - 0.72, ey = p.y + 0.04, ez = p.z + 0.08;
+      const earD = (ex / 0.20) ** 2 + (ey / 0.28) ** 2 + (ez / 0.21) ** 2;
+      if (earD < 1.0 && Math.abs(p.x) > 0.52) {
+        // Push strand around the posterior/anterior edge of the ear instead of through it
+        const pushZ = ez < 0.04 ? -0.22 : 0.22;
+        p.z = lerp(p.z, -0.08 + pushZ, 1 - Math.sqrt(Math.max(0, earD)));
+      }
       const f = (p.x / A) ** 2 + (p.y / B) ** 2 + (p.z / C) ** 2;
       if (f < 1.07) { const s = Math.sqrt(1.07 / f); p.x *= s; p.y *= s; p.z *= s; }
       if (p.y < -0.9) { const rad = Math.hypot(p.x, p.z + 0.05); if (rad < 0.56) { const s = 0.56 / Math.max(rad, 1e-3); p.x *= s; p.z = (p.z + 0.05) * s - 0.05; } }
@@ -524,15 +594,13 @@ export function makeHead({ skin = 0xe8b99a, hair = null, eyes = true, brows = tr
   const skinMaterial = skinMat(skin, { vertexColors: true });
   const head = new THREE.Mesh(sculptHeadGeometry(), skinMaterial); head.castShadow = true; head.receiveShadow = true; g.add(head);
   const plain = skinMat(skin);
-  // Sculpted ears positioned between brow line and nose base
+  // Continuous sculpted anatomical ears positioned between brow line and nose base
   for (const s of [-1, 1]) {
-    const ear = new THREE.Group();
-    ear.position.set(s * 0.73, -0.04, -0.08);
-    ear.rotation.set(-0.18, s * 0.42, s * -0.06);
+    const ear = new THREE.Mesh(sculptEarGeometry(s), skinMaterial);
+    ear.position.set(s * 0.72, -0.04, -0.08);
+    ear.rotation.set(-0.06, s * 0.18, s * -0.04);
+    ear.castShadow = true; ear.receiveShadow = true;
     g.add(ear);
-    sphere(ear, 0.14, plain, [0, 0, 0], [0.24, 1.18, 0.72], 20);                              // pinna base
-    add(ear, new THREE.TorusGeometry(0.16, 0.032, 10, 28, Math.PI * 1.55), plain, [0.015 * s, 0.03, 0.01], [0, 0, 0.55], [0.55, 1.15, 0.65]); // helix rim
-    sphere(ear, 0.065, plain, [0.01 * s, -0.15, 0.02], [0.55, 0.9, 0.7], 14);                 // earlobe
   }
   if (eyes) {
     const lashMat = hairMat(browColor, { rough: 0.35 });
@@ -543,12 +611,14 @@ export function makeHead({ skin = 0xe8b99a, hair = null, eyes = true, brows = tr
       eye.rotation.y = s * 0.09;
       g.add(eye);
       // Sculpted almond / ovoid upper & lower eyelids meeting at the inner & outer corners
-      const upper = new THREE.Mesh(almondLidGeometry(0.114 * eyeAspect, 0.116, 0.114, true, s), plain);
+      const rxU = 0.114 * eyeAspect, ryU = 0.116, rzU = 0.114;
+      const upper = new THREE.Mesh(almondLidGeometry(rxU, ryU, rzU, true, s), plain);
       upper.position.copy(eye.position); upper.rotation.y = s * 0.09; upper.castShadow = true; g.add(upper);
       const lower = new THREE.Mesh(almondLidGeometry(0.112 * eyeAspect, 0.114, 0.112, false, s), plain);
       lower.position.copy(eye.position); lower.rotation.y = s * 0.09; g.add(lower);
-      // Fine upper eyelashes following the almond lid contour
-      g.add(new THREE.Mesh(hairGeometry(upperLashStrands(eye.position, 0.112, eyeAspect, s, 40 + s), { radius: 0.0036, radial: 3, taper: 0.8, seed: 12 }), lashMat));
+      // Fine upper eyelashes rooted directly along the top eyelid margin (same local frame as upper lid)
+      const lashes = new THREE.Mesh(hairGeometry(upperLashStrands(rxU, ryU, rzU, s, 40 + s), { radius: 0.0034, radial: 3, taper: 0.8, seed: 12 }), lashMat);
+      lashes.position.copy(eye.position); lashes.rotation.y = s * 0.09; g.add(lashes);
     }
   }
   if (brows) for (const s of [-1, 1]) g.add(new THREE.Mesh(hairGeometry(browStrands(s, 3 + s), { radius: 0.0055, radial: 3, taper: 0.55, seed: 4 }), hairMat(browColor)));
