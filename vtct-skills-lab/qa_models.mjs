@@ -67,6 +67,7 @@ check(calculate('shampoo', 45).status === 'unsafe' && calculate('shampoo', 38).s
 check(calculate('wax', 52).status === 'unsafe' && calculate('wax', 42).status === 'ok', 'wax safety flags');
 check(calculate('consult', 8).status === 'unsafe' && calculate('consult', 0).status === 'ok', 'consult safety flags');
 check(calculate('vacuum', 45).status === 'unsafe', 'vacuum safety flags');
+check(calculate('faradic', 10).status === 'caution' && calculate('faradic', 40).status === 'ok' && calculate('faradic', 75).status === 'caution' && calculate('faradic', 95).status === 'unsafe', 'faradic safety flags');
 
 const s = summarise([{ parameter: 1, value: 2 }, { parameter: 1, value: 4 }, { parameter: 0, value: 5 }]);
 check(s[0].parameter === 0 && s[1].mean === 3 && s[1].range === 2, 'summarise');

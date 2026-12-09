@@ -196,7 +196,17 @@ export function calculate(scene, parameter) {
     case 'faradic': {
       const m = faradicMetrics(x);
       const type = m.fusion < 0.25 ? 'separate twitches' : m.fusion < 0.8 ? 'unfused tetanus (flickering)' : 'fused tetanus (smooth)';
-      return out(round(m.fusion * 100, 1), 'Contraction fusion', '%', `At ${x} Hz the model gives ${type}. Fusion compares the lowest and highest tension in a steady cycle: 0 % means the muscle fully relaxes between pulses, 100 % means a smooth contraction. Peak tension is ${round(m.peak * 100, 0)} % of the maximum.`, {
+      const status = x > 85 ? 'unsafe' : (x < 20 || x > 65) ? 'caution' : 'ok';
+      const statusText = x < 20
+        ? 'Low frequency — produces twitches/flickering rather than smooth toning'
+        : x <= 65
+          ? 'Typical toning range (30–50 Hz is standard) — use surged work/rest cycles'
+          : x <= 85
+            ? 'High frequency — rapid muscle fatigue, keep surged contractions brief'
+            : 'Excessively high — risks rapid fatigue, cramping and client discomfort';
+      return out(round(m.fusion * 100, 1), 'Contraction fusion', '%', `At ${x} Hz the model gives ${type}. Fusion compares the lowest and highest tension in a steady cycle: 0 % means the muscle fully relaxes between pulses, 100 % means a smooth contraction. Peak tension is ${round(m.peak * 100, 0)} % of the maximum. Typical faradic toning uses ~30–50 Hz (up to ~65 Hz) with surged rest intervals to prevent fatigue.`, {
+        status,
+        statusText,
         details: [{ label: 'Contraction type', value: type, unit: '' }, { label: 'Peak tension', value: round(m.peak * 100, 0), unit: '%' }],
         fusion: m.fusion, peak: m.peak, contraction: type,
       });
