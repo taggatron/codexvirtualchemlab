@@ -25,7 +25,7 @@ class DeferredLabRenderer {
     if (this.preloadTimer) clearTimeout(this.preloadTimer);
     if (this.idleHandle && 'cancelIdleCallback' in window) cancelIdleCallback(this.idleHandle);
     this.preloadTimer = 0; this.idleHandle = 0;
-    this.loading = import(`./lab3d.js?v=20261209-1`).then(({ LabRenderer3D }) => {
+    this.loading = import(`./lab3d.js?v=20261209-2`).then(({ LabRenderer3D }) => {
       const renderer = new LabRenderer3D(this.canvas);
       renderer.signature = this.pendingSignature;
       this.impl = renderer;
@@ -7039,6 +7039,29 @@ const requestedMotor = new URLSearchParams(location.search).get('practical');
 if (['motoreffect', 'motor-effect'].includes(requestedMotor)) {
   state.selected = practicals.findIndex(practical => practical.id === 'motoreffect');
   state.subject = 'physics';
+}
+function isRadioactivityRoute(loc = window.location) {
+  const clean = value => String(value || '').toLowerCase().trim().replace(/\.html$/, '');
+  const matches = value => ['radioactivity', 'nuclear', 'nuclear-radiation', 'nuclear_radiation'].includes(clean(value));
+  const pathSegments = (loc.pathname || '').split('/').filter(Boolean);
+  if (pathSegments.some(matches)) return true;
+  const params = new URLSearchParams(loc.search || '');
+  if (params.has('radioactivity') || matches(params.get('practical')) || matches(params.get('investigation'))) return true;
+  const hash = (loc.hash || '').replace(/^#\/?/, '');
+  if (matches(hash)) return true;
+  return false;
+}
+if (isRadioactivityRoute()) {
+  const nuclearIndex = practicals.findIndex(practical => practical.id === 'nuclear');
+  if (nuclearIndex >= 0) {
+    state.selected = nuclearIndex;
+    state.subject = 'physics';
+    resetNuclearPractical();
+    state.sidebarScroll.physics = 9999;
+    const focusParam = new URLSearchParams(location.search).get('focus');
+    if (focusParam != null) state.focusMode = parseExternalBoolean(focusParam, true);
+    document.title = 'Nuclear Radiation (Alpha, Beta & Gamma) — Practical Lab';
+  }
 }
 // Shareable local assessment links open the selected practical directly.
 const requestedAssessment = new URLSearchParams(location.search).get('assessment');

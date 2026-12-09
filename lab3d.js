@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.js?v=20260823-1';
 import { drawThermalBenchScene } from './thermalview.js?v=20260908-4';
 import { createMainsLead } from './mains-leads.js?v=20260908-4';
 import { createMotorEffectRig } from './motor-effect-scene.js?v=20261022-1';
-import { createNuclearRadiationRig } from './nuclear-radiation-scene.js?v=20261209-1';
+import { createNuclearRadiationRig } from './nuclear-radiation-scene.js?v=20261209-2';
 
 const GLASS = () => new THREE.MeshPhysicalMaterial({ color: 0xccefff, transparent: true, opacity: .43, transmission: .6, roughness: .045, metalness: 0, ior: 1.46, thickness: .08, clearcoat: .35, clearcoatRoughness: .08, side: THREE.DoubleSide, depthWrite: false });
 const metal = (color = 0x687b82, roughness = .26) => new THREE.MeshStandardMaterial({ color, metalness: .82, roughness });

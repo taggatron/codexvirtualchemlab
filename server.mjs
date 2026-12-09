@@ -61,7 +61,11 @@ const server = http.createServer(async (req, res) => {
       asset = await cachedAsset(filePath);
     } catch (err) {
       const ext = extname(relativePath).toLowerCase();
-      if (!ext || relativePath.startsWith('meselson') || relativePath.startsWith('dna')) {
+      if (['radioactivity', 'nuclear-radiation', 'nuclear'].includes(relativePath.toLowerCase())) {
+        relativePath = 'radioactivity.html';
+        filePath = resolve(root, 'radioactivity.html');
+        asset = await cachedAsset(filePath);
+      } else if (!ext || relativePath.startsWith('meselson') || relativePath.startsWith('dna')) {
         relativePath = 'index.html';
         filePath = resolve(root, 'index.html');
         asset = await cachedAsset(filePath);
