@@ -387,15 +387,17 @@ export function buildShampoo() {
   nozzlePts.forEach(([x, z], i) => { dum.position.set(x, -0.012, z); dum.updateMatrix(); nozzles.setMatrixAt(i, dum.matrix); });
   sh.add(nozzles);
 
-  // streams of water (merged thin cylinders with scrolling alpha) + falling drops
-  const waterCol = new THREE.Color(0x4aa3df);
-  const streamMat = mat(0x4aa3df, { rough: 0.08, clearcoat: 1, opacity: 0.85, transparent: true, depthWrite: false, alphaMap: waterDashes(), envI: 1.6, side: THREE.DoubleSide });
+  // streams of clear refractive water (single merged mesh with scrolling alpha + Fresnel-like specular/iridescence; zero multi-pass cost)
+  const streamMat = mat(0xeaf6fc, { rough: 0.02, clearcoat: 1, ccRough: 0.01, ior: 1.333, opacity: 0.38, transparent: true, depthWrite: false, alphaMap: waterDashes(), envI: 3.6, side: THREE.DoubleSide });
+  streamMat.iridescence = 0.22; streamMat.iridescenceIOR = 1.33; streamMat.reflectivity = 1.0;
   const sGeos = nozzlePts.map(([x, z], i) => {
     const ex = (0.2 + x * 0.55), ez = -0.12 + z * 0.5 + 0.12, ey = 3.82 - 0.55 * (ex * ex / 0.9 + (ez + 0.1) * (ez + 0.1));
-    return cylBetweenGeo([0.2 + x, 4.53, -0.12 + z], [ex, ey, ez], 0.012 + (i % 3) * 0.002);
+    return cylBetweenGeo([0.2 + x, 4.53, -0.12 + z], [ex, ey, ez], 0.011 + (i % 3) * 0.002);
   });
   const streams = new THREE.Mesh(mergeGeometries(sGeos), streamMat); group.add(streams);
-  const dropGeo = new THREE.SphereGeometry(0.032, 8, 6), dropMat = mat(0x4aa3df, { rough: 0.05, clearcoat: 1, opacity: 0.8, transparent: true, depthWrite: false, envI: 2 });
+  const dropGeo = new THREE.SphereGeometry(0.028, 10, 8);
+  const dropMat = mat(0xf0f9fd, { rough: 0.01, clearcoat: 1, ccRough: 0.01, ior: 1.333, opacity: 0.42, transparent: true, depthWrite: false, envI: 4.0 });
+  dropMat.iridescence = 0.25; dropMat.iridescenceIOR = 1.33; dropMat.reflectivity = 1.0;
   const NDROP = 80, drops = new THREE.InstancedMesh(dropGeo, dropMat, NDROP); drops.frustumCulled = false; group.add(drops);
   const dinfo = Array.from({ length: NDROP }, (_, i) => {
     const a = rnd(i + 3) * TAU, rad = Math.sqrt(rnd(i + 70)) * 0.95;
@@ -466,13 +468,14 @@ export function buildShampoo() {
       const wk = String(T);
       if (wk !== waterKey) {
         waterKey = wk;
-        colorAt(['#4aa3df', '#8fd0ea', '#f2b36a', '#e8573d'], k).toArray;
-        const c = colorAt(['#4aa3df', '#8fd0ea', '#f2b36a', '#e8573d'], k);
-        streamMat.color.copy(c); dropMat.color.copy(c); poolMat.color.copy(c);
+        // Keep water crystal-clear (imperceptible shift from cool-clear to warm-clear; thermometer + steam show temperature)
+        const c = colorAt(['#dcf3fc', '#eaf6fc', '#f4fafd'], k);
+        streamMat.color.copy(c); dropMat.color.copy(c);
+        poolMat.color.copy(colorAt(['#cdeaf6', '#d8eff8', '#e2f2f8'], k));
         thermo.userData.set((T - 15) / 40);
       }
       const on = s > 0.2;
-      streams.visible = on; drops.visible = on; poolMat.opacity = on ? 0.6 : 0.0;
+      streams.visible = on; drops.visible = on; poolMat.opacity = on ? 0.44 : 0.0;
       waterTex.offset.y = -t * 1.6;
       if (on) {
         for (let i = 0; i < NDROP; i++) {
