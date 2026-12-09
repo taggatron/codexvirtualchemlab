@@ -396,13 +396,14 @@ function irisTexture() {
     ctx.beginPath(); ctx.arc(cx - 20, cy - 22, 10, 0, Math.PI * 2); ctx.fill();
   }, { repeat: [1, 1] }));
 }
-export function makeEye(radius = 0.125) {
+export function makeEye(radius = 0.125, { aspect = 1 } = {}) {
   const g = new THREE.Group();
   const white = mat(0xf2eee8, { rough: 0.28, clearcoat: 0.75, ccRough: 0.08, bumpMap: noiseTexture({ size: 128, seed: 4, octaves: 3 }), bumpScale: 0.14 });
-  sphere(g, radius, white, [0, 0, 0], undefined, 32);
+  const sclera = sphere(g, radius, white, [0, 0, 0], [aspect, 1, 1], 32);
+  sclera.castShadow = false;
 
-  // Curved spherical-cap iris sitting cleanly outside the sclera so the eyeball never pokes through
-  const thetaMax = 0.54;
+  // Curved spherical-cap iris sitting cleanly outside the sclera (kept circular even when sclera is ovoid)
+  const thetaMax = 0.50;
   const irisGeo = new THREE.SphereGeometry(radius * 1.008, 40, 20, 0, Math.PI * 2, 0, thetaMax);
   const pos = irisGeo.attributes.position, uv = irisGeo.attributes.uv;
   const rMax = radius * 1.008 * Math.sin(thetaMax);
@@ -415,7 +416,7 @@ export function makeEye(radius = 0.125) {
   g.add(irisMesh);
 
   // Glossy transparent cornea bulge
-  const cornea = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.022, 32, 20, 0, Math.PI * 2, 0, 0.62), glass({ opacity: 0.12, rough: 0.0, envI: 3.2 }));
+  const cornea = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.022, 32, 20, 0, Math.PI * 2, 0, 0.58), glass({ opacity: 0.12, rough: 0.0, envI: 3.2 }));
   cornea.rotation.x = Math.PI / 2;
   g.add(cornea);
   return g;
@@ -436,23 +437,57 @@ const browStrands = (side, seed) => {
   }
   return out;
 };
-const upperLashStrands = (eyePos, r, side, seed) => {
+const upperLashStrands = (eyePos, r, aspect, side, seed) => {
   const rnd = rng(seed), out = [];
-  for (let i = 0; i < 36; i++) {
-    const u = i / 35;
-    const a = lerp(-0.85, 0.85, u);
-    const lx = eyePos.x + Math.sin(a) * r * 1.06;
-    const ly = eyePos.y + Math.cos(a) * r * 0.56 + 0.018;
-    const lz = eyePos.z + Math.cos(a) * r * 0.96;
-    const len = 0.042 + 0.024 * Math.sin(u * Math.PI) + (side * a > 0 ? 0.012 : 0);
+  for (let i = 0; i < 40; i++) {
+    const u = i / 39;
+    const a = lerp(-1.02, 1.02, u);
+    const arch = Math.cos(a * 0.92);
+    const lx = eyePos.x + Math.sin(a) * r * aspect * 1.02;
+    const ly = eyePos.y + r * (0.40 * arch + 0.06 * side * Math.sin(a));
+    const lz = eyePos.z + Math.cos(a) * r * 0.98;
+    const len = 0.036 + 0.024 * Math.sin(u * Math.PI) + (side * a > 0 ? 0.012 : 0);
     out.push([
       [lx, ly, lz],
-      [lx + Math.sin(a) * len * 0.45, ly + len * 0.25, lz + len * 0.65],
-      [lx + Math.sin(a) * len * 0.85, ly + len * 0.65 + (rnd() - 0.5) * 0.01, lz + len * 0.85],
+      [lx + Math.sin(a) * len * 0.45, ly + len * 0.24, lz + len * 0.68],
+      [lx + Math.sin(a) * len * 0.85, ly + len * 0.62 + (rnd() - 0.5) * 0.008, lz + len * 0.85],
     ]);
   }
   return out;
 };
+// Almond/ovoid eyelid shell wrapping the eyeball and pinching cleanly into medial & lateral canthi.
+function almondLidGeometry(rx, ry, rz, isUpper, side) {
+  const segU = 36, segV = 12;
+  const pos = new Float32Array((segU + 1) * (segV + 1) * 3);
+  const idx = [];
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV; // 0 = lid margin (aperture edge), 1 = outer orbital blend
+    for (let iu = 0; iu <= segU; iu++) {
+      const u = iu / segU;
+      const a = lerp(-1.22, 1.22, u); // horizontal sweep around eyeball front
+      const corner = Math.max(0, Math.cos((a / 1.22) * (Math.PI * 0.5))); // 1 at centre, 0 at corners
+      // Almond opening height tapers smoothly to 0 at inner/outer canthi, with slight outer lift
+      const lift = 0.065 * side * Math.sin(a);
+      const edgeY = isUpper ? (0.44 * Math.pow(corner, 0.85) + lift) : (-0.34 * Math.pow(corner, 0.9) + lift);
+      const outerY = isUpper ? 1.18 : -1.08;
+      const ny = lerp(edgeY, outerY, smoothstep(v));
+      const nx = Math.sin(a) * lerp(1.0, 1.14, v * 0.5);
+      const nz = Math.sqrt(Math.max(0.02, 1 - Math.min(0.98, (nx / 1.16) ** 2 + (ny / 1.22) ** 2))) * lerp(1.03, 0.86, v);
+      const k = (iv * (segU + 1) + iu) * 3;
+      pos[k] = nx * rx; pos[k + 1] = ny * ry; pos[k + 2] = nz * rz;
+    }
+  }
+  for (let iv = 0; iv < segV; iv++) for (let iu = 0; iu < segU; iu++) {
+    const a = iv * (segU + 1) + iu, b = a + 1, c = a + segU + 1, d = c + 1;
+    if (isUpper) idx.push(a, b, c, b, d, c);
+    else idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 
 // Scalp hair that lies over the head, then falls under gravity. length in head units (≈ 1 unit = 9 cm).
 export function makeScalpHair({ color = 0x4a2f1c, length = 0.5, count = 2400, gravity = 0.05, seed = 5, wet = 0, part = 0.18, radius = 0.011, curl = 0 } = {}) {
@@ -501,22 +536,19 @@ export function makeHead({ skin = 0xe8b99a, hair = null, eyes = true, brows = tr
   }
   if (eyes) {
     const lashMat = hairMat(browColor, { rough: 0.35 });
+    const eyeAspect = 1.24;
     for (const s of [-1, 1]) {
-      const eye = makeEye(0.106);
+      const eye = makeEye(0.104, { aspect: eyeAspect });
       eye.position.set(s * 0.365 * HEAD_RADII[0], 0.055 * HEAD_RADII[1], 0.725 * HEAD_RADII[2]);
-      eye.rotation.y = s * 0.08;
+      eye.rotation.y = s * 0.09;
       g.add(eye);
-      // Calm, relaxed almond upper & lower eyelids
-      const upper = new THREE.Mesh(new THREE.SphereGeometry(0.119, 28, 16, 0, Math.PI * 2, 0, 1.46), plain);
-      upper.rotation.set(-0.04, s * 0.06, s * -0.07);
-      upper.scale.set(1.12, 1.0, 1.02);
-      upper.position.copy(eye.position); upper.castShadow = true; g.add(upper);
-      const lower = new THREE.Mesh(new THREE.SphereGeometry(0.116, 28, 12, 0, Math.PI * 2, 1.98, 1.16), plain);
-      lower.rotation.set(0.06, s * 0.06, s * 0.04);
-      lower.scale.set(1.10, 1.0, 1.02);
-      lower.position.copy(eye.position); g.add(lower);
-      // Fine upper eyelashes along the relaxed lid margin
-      g.add(new THREE.Mesh(hairGeometry(upperLashStrands(eye.position, 0.114, s, 40 + s), { radius: 0.0038, radial: 3, taper: 0.8, seed: 12 }), lashMat));
+      // Sculpted almond / ovoid upper & lower eyelids meeting at the inner & outer corners
+      const upper = new THREE.Mesh(almondLidGeometry(0.114 * eyeAspect, 0.116, 0.114, true, s), plain);
+      upper.position.copy(eye.position); upper.rotation.y = s * 0.09; upper.castShadow = true; g.add(upper);
+      const lower = new THREE.Mesh(almondLidGeometry(0.112 * eyeAspect, 0.114, 0.112, false, s), plain);
+      lower.position.copy(eye.position); lower.rotation.y = s * 0.09; g.add(lower);
+      // Fine upper eyelashes following the almond lid contour
+      g.add(new THREE.Mesh(hairGeometry(upperLashStrands(eye.position, 0.112, eyeAspect, s, 40 + s), { radius: 0.0036, radial: 3, taper: 0.8, seed: 12 }), lashMat));
     }
   }
   if (brows) for (const s of [-1, 1]) g.add(new THREE.Mesh(hairGeometry(browStrands(s, 3 + s), { radius: 0.0055, radial: 3, taper: 0.55, seed: 4 }), hairMat(browColor)));
