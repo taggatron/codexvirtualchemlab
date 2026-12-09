@@ -3,10 +3,11 @@
   "renderer": {
     "enabled": true,
     "renderer": "WebGL / Three.js",
-    "objects": 1,
+    "performance_profile": "high",
+    "objects": 2,
     "context_lost": false,
     "scene_compiling": false,
-    "scene_warmup_frames": 2,
+    "scene_warmup_frames": 0,
     "canvas_visible": true,
     "legacy_2d_apparatus": false
   },

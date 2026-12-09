@@ -22,11 +22,16 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 async function selectNuclear() {
   await click(435, 32);
   const seen = new Set();
-  for (let y = 105; y <= 850; y += 22) {
-    await click(130, y, 18);
-    const snapshot = await state();
-    if (snapshot.practical) seen.add(snapshot.practical);
-    if (/nuclear radiation/i.test(snapshot.practical || '')) return snapshot;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 105; y <= 860; y += 22) {
+      await click(130, y, 18);
+      const snapshot = await state();
+      if (snapshot.practical) seen.add(snapshot.practical);
+      if (/nuclear radiation/i.test(snapshot.practical || '')) return snapshot;
+    }
+    await page.mouse.move(130, 500);
+    await page.mouse.wheel(0, 360);
+    await page.waitForTimeout(80);
   }
   throw new Error(`Could not locate Nuclear radiation. Saw: ${[...seen].join(', ')}`)
 }
@@ -105,11 +110,18 @@ const complete = await capture('12-three-comparisons-complete');
 assert(complete.complete && complete.nuclear_radiation.canonical_comparisons_complete, 'Canonical penetration comparisons did not complete.');
 assert(complete.nuclear_radiation.displayed_count === 74 && complete.nuclear_radiation.readings_saved.length === 6, 'Final gamma/lead count or saved readings are incorrect.');
 
-await click(1270, 32);
+const focusPoint = await page.evaluate(() => {
+  const region = window.__lab?.getRegions?.().find(r => r.id === 'focus');
+  if (!region) return { x: 1365, y: 32 };
+  const bounds = document.getElementById('lab').getBoundingClientRect();
+  const scale = window.__lab.getScale();
+  return { x: bounds.left + (region.x + region.w / 2) * scale, y: bounds.top + (region.y + region.h / 2) * scale };
+});
+await click(focusPoint.x, focusPoint.y);
 const focus = await capture('13-focus-equipment-layout');
 assert(focus.focus_mode, 'Focus mode did not open for equipment inspection.');
 assert(focus.control_label_layout?.all_visible_button_labels_fit, 'A nuclear control label overflows in focus mode.');
-await click(1360, 32);
+await click(focusPoint.x, focusPoint.y);
 await resetButton();
 const reset = await capture('14-reset');
 assert(reset.nuclear_radiation.stage === 0 && reset.nuclear_radiation.source.id === 'none' && reset.nuclear_radiation.readings_saved.length === 0, 'Reset did not secure sources and clear the study.');

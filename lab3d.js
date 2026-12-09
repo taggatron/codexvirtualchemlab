@@ -2,6 +2,7 @@ import * as THREE from './vendor/three.module.js?v=20260823-1';
 import { drawThermalBenchScene } from './thermalview.js?v=20260908-4';
 import { createMainsLead } from './mains-leads.js?v=20260908-4';
 import { createMotorEffectRig } from './motor-effect-scene.js?v=20261022-1';
+import { createNuclearRadiationRig } from './nuclear-radiation-scene.js?v=20261209-1';
 
 const GLASS = () => new THREE.MeshPhysicalMaterial({ color: 0xccefff, transparent: true, opacity: .43, transmission: .6, roughness: .045, metalness: 0, ior: 1.46, thickness: .08, clearcoat: .35, clearcoatRoughness: .08, side: THREE.DoubleSide, depthWrite: false });
 const metal = (color = 0x687b82, roughness = .26) => new THREE.MeshStandardMaterial({ color, metalness: .82, roughness });
@@ -213,6 +214,11 @@ export class LabRenderer3D {
     else if (id === 'transformation') { this.camera.fov = 39; this.camera.position.set(0, 5.05, 9.35); this.camera.lookAt(0, .82, .05) }
     else if (id === 'respiration') { this.camera.fov = 38; this.camera.position.set(0, 4.55, 8.9); this.camera.lookAt(0, 1.12, .12) }
     else if (id === 'antibiotics') { this.camera.fov = 37; this.camera.position.set(0, 5.15, 8.65); this.camera.lookAt(0, .62, .08) }
+    else if (id === 'nuclear') {
+      const aspect = Math.max(.4, this.camera.aspect || 1.45), baseAspect = 1.42, halfWidth = Math.tan(THREE.MathUtils.degToRad(18.2)) * baseAspect;
+      this.camera.fov = aspect < baseAspect ? Math.min(88, THREE.MathUtils.radToDeg(2 * Math.atan(halfWidth / aspect))) : 36.4;
+      this.camera.position.set(.04, 3.88, 8.32); this.camera.lookAt(.04, .78, .08);
+    }
     else { this.camera.fov = 36; this.camera.position.set(0, 4.65, 8.55); this.camera.lookAt(0, 1.05, 0) }
     if (id === 'hooke' && hookeFocusProgress > 0) {
       const q = Math.max(0, Math.min(1, hookeFocusProgress)), eased = q * q * (3 - 2 * q);
@@ -4235,7 +4241,7 @@ export class LabRenderer3D {
     else if (id === 'wirelength') { this.root.add(this.wireResistanceRig(state)) }
     else if (id === 'ivdevices') { this.root.add(this.ivDevicesRig(state)) }
     else if (id === 'fieldlines') { this.root.add(this.magneticFieldRig(state)) }
-    else if (id === 'nuclear') { this.root.add(this.nuclearRadiationRig(state)) }
+    else if (id === 'nuclear') { this.root.add(createNuclearRadiationRig(this, state)) }
     this.connectMainsAppliances(id);
   }
   connectMainsAppliances(practicalId) {
@@ -4635,66 +4641,7 @@ export class LabRenderer3D {
         for (const particle of d.chargeParticles) { particle.mesh.visible = deviceActive && Math.abs(current) > .00008; if (particle.mesh.visible) { const phase = ((particle.phase + direction * (state.ivPulseClock || 0) * speed) % 1 + 1) % 1; particle.mesh.position.copy(d.circuitPath.getPointAt(phase)); particle.mesh.material.opacity = .35 + .55 * Math.sin(Math.PI * phase); particle.mesh.scale.setScalar(.7 + Math.min(.65, Math.abs(current) * 3.2)) } }
       }
       else if (d.kind === 'nuclearRadiation') {
-        const clamp = q => Math.max(0, Math.min(1, q)), smooth = q => { q = clamp(q); return q * q * (3 - 2 * q) };
-        const sourceRaw = clamp(state.nuclearSourceTransition ?? 1), sourceQ = smooth((sourceRaw - .22) / .58), tongApproachQ = smooth(sourceRaw / .22), tongParkQ = smooth((sourceRaw - .8) / .2), absorberQ = smooth(state.nuclearAnimProgress ?? 1);
-        const lidOpenQ = smooth(sourceRaw / .16) * (1 - smooth((sourceRaw - .7) / .24));
-        d.storeLidHinge.rotation.z = THREE.MathUtils.lerp(-.015, -.29, lidOpenQ);
-        const activePosition = new THREE.Vector3(d.sourceX - .07, d.sourceY, d.beamZ), liftArc = q => Math.sin(Math.PI * q) * .66;
-        if (d.activeSource && d.sourceType > 0) {
-          const home = d.storePositions[d.sourceType], q = sourceQ; d.activeSource.position.lerpVectors(home, activePosition, q); d.activeSource.position.y += liftArc(q); d.activeSource.rotation.y = THREE.MathUtils.lerp(-.42, 0, q); d.activeSource.visible = q > .015
-        }
-        if (d.returningSource && d.previousSourceType > 0) {
-          const home = d.storePositions[d.previousSourceType], q = sourceQ; d.returningSource.position.lerpVectors(activePosition, home, q); d.returningSource.position.y += liftArc(q); d.returningSource.rotation.y = THREE.MathUtils.lerp(0, .42, q); d.returningSource.visible = q < .985
-        }
-        for (let type = 1; type <= 3; type++) {
-          const stored = d.storedCarriers[type]; if (!stored) continue;
-          const movingOut = type === d.sourceType && d.sourceType > 0, movingHome = type === d.previousSourceType && d.previousSourceType !== d.sourceType;
-          stored.visible = movingOut ? sourceQ < .018 : movingHome ? sourceQ > .982 : true
-        }
-        const carriedSource = d.sourceType > 0 && d.activeSource ? d.activeSource : d.returningSource;
-        const pickupPosition = d.sourceType > 0 ? d.storePositions[d.sourceType] : d.previousSourceType > 0 ? activePosition : d.tongPark;
-        const tongPickup = pickupPosition.clone().add(new THREE.Vector3(.04, .24, .13)), tongCarry = carriedSource ? carriedSource.position.clone().add(new THREE.Vector3(.04, .24, .13)) : tongPickup;
-        if (sourceRaw < .22) d.tongs.position.lerpVectors(d.tongPark, tongPickup, tongApproachQ);
-        else if (sourceRaw < .8) d.tongs.position.copy(tongCarry);
-        else d.tongs.position.lerpVectors(tongCarry, d.tongPark, tongParkQ);
-        const tongWorkEnvelope = tongApproachQ * (1 - tongParkQ);
-        d.tongs.rotation.y = THREE.MathUtils.lerp(d.tongParkRotationY, -.18 + .1 * Math.sin(Math.PI * sourceQ), tongWorkEnvelope);
-        d.tongs.rotation.z = THREE.MathUtils.lerp(d.tongParkRotationZ, -.12 + .06 * Math.sin(Math.PI * sourceQ), tongWorkEnvelope);
-        d.tongs.visible = true;
-
-        const holderPosition = new THREE.Vector3(d.absorberX, .2, d.beamZ);
-        if (d.currentAbsorber && d.currentAbsorberType > 0) {
-          const home = d.absorberStorePositions[d.currentAbsorberType]; d.currentAbsorber.position.lerpVectors(home, holderPosition, absorberQ); d.currentAbsorber.position.y += Math.sin(Math.PI * absorberQ) * .72; d.currentAbsorber.rotation.y = THREE.MathUtils.lerp(-.24, 0, absorberQ); d.currentAbsorber.visible = absorberQ > .012
-        }
-        if (d.outgoingAbsorber && d.previousAbsorberType > 0) {
-          const home = d.absorberStorePositions[d.previousAbsorberType]; d.outgoingAbsorber.position.lerpVectors(holderPosition, home, absorberQ); d.outgoingAbsorber.position.y += Math.sin(Math.PI * absorberQ) * .72; d.outgoingAbsorber.rotation.y = THREE.MathUtils.lerp(0, .24, absorberQ); d.outgoingAbsorber.visible = absorberQ < .988
-        }
-        for (let type = 1; type <= 3; type++) {
-          const stored = d.storedAbsorbers[type]; if (!stored) continue;
-          const movingOut = type === d.currentAbsorberType && d.currentAbsorberType > 0, movingHome = type === d.previousAbsorberType && d.previousAbsorberType !== d.currentAbsorberType;
-          stored.visible = movingOut ? absorberQ < .014 : movingHome ? absorberQ > .986 : true
-        }
-
-        const transmission = ({ 0: 1, 1: d.sourceType === 1 ? .01 : d.sourceType === 2 ? .9 : .94, 2: d.sourceType === 1 ? 0 : d.sourceType === 2 ? .015 : .82, 3: d.sourceType === 1 ? 0 : d.sourceType === 2 ? .005 : .18 }[d.currentAbsorberType] ?? 1), radiationOn = !!state.running && d.sourceType > 0;
-        const beamStart = d.sourceX + .52, speed = d.sourceType === 1 ? .52 : d.sourceType === 2 ? .76 : .92;
-        for (let index = 0; index < d.radiationParticles.length; index++) {
-          const particle = d.radiationParticles[index], phase = (particle.phase + (state.nuclearPulseClock || 0) * speed) % 1, passes = d.currentAbsorberType === 0 || particle.survives, endX = passes ? d.detectorWindowX : d.absorberX - .035;
-          particle.mesh.visible = radiationOn; if (!radiationOn) continue;
-          particle.mesh.position.set(THREE.MathUtils.lerp(beamStart, endX, phase), d.sourceY + particle.laneY + (d.sourceType === 2 ? Math.sin(phase * 19 + index) * .025 : 0), d.beamZ + particle.laneZ);
-          const fade = Math.sin(Math.PI * Math.min(.999, phase)); particle.mesh.scale.setScalar(.7 + fade * .48);
-          if (d.sourceType === 3) particle.mesh.rotation.set(index * .73 + (state.nuclearPulseClock || 0) * 2.2, 0, 0);
-          else { particle.mesh.rotation.x = phase * 2.4; particle.mesh.rotation.y += .018 }
-        }
-        for (let index = 0; index < d.impactBursts.length; index++) {
-          const burst = d.impactBursts[index], q = ((state.nuclearPulseClock || 0) * .78 - index * .14 + 2) % 1, visible = radiationOn && d.currentAbsorberType > 0 && transmission < .96 && q < .48;
-          burst.visible = visible; if (visible) { const bq = q / .48; burst.position.set(d.absorberX - .045, d.sourceY + ((index % 3) - 1) * .09, d.beamZ + (Math.floor(index / 3) - .5) * .1); burst.scale.setScalar(.55 + bq * 2.1); burst.material.opacity = (1 - bq) * .82 }
-        }
-        const display = d.counterDisplay, dc = display.context, canvas = display.canvas, sourceLabels = ['NO SOURCE', 'α · Am-241', 'β · Sr-90', 'γ · Co-60'], absorberLabels = ['OPEN BEAM', 'PAPER', 'ALUMINIUM', 'LEAD'];
-        dc.clearRect(0, 0, canvas.width, canvas.height); dc.fillStyle = '#06191d'; dc.fillRect(0, 0, canvas.width, canvas.height); dc.fillStyle = '#0f2b31'; dc.fillRect(24, 22, 752, 286);
-        dc.shadowColor = radiationOn ? '#7cffe0' : '#7d9497'; dc.shadowBlur = radiationOn ? 24 : 8; dc.fillStyle = radiationOn ? '#8fffe3' : '#b2c2c2'; dc.font = '800 138px ui-monospace, SFMono-Regular, Menlo, monospace'; dc.textAlign = 'right'; dc.textBaseline = 'middle'; dc.fillText(String(Math.floor(state.nuclearCount || 0)).padStart(4, '0'), 750, 105); dc.shadowBlur = 0;
-        dc.fillStyle = '#b8c9ca'; dc.font = '700 34px Inter, Arial, sans-serif'; dc.textAlign = 'left'; dc.fillText('COUNTS / 10 s', 48, 188); dc.textAlign = 'right'; dc.fillStyle = radiationOn ? '#f4c94c' : '#8ba0a4'; dc.fillText(`${Math.min(10, state.nuclearTimer || 0).toFixed(1)} s`, 744, 188);
-        dc.fillStyle = '#dbe7e7'; dc.font = '800 31px Inter, Arial, sans-serif'; dc.textAlign = 'left'; dc.fillText(sourceLabels[d.sourceType], 48, 255); dc.textAlign = 'right'; dc.fillStyle = d.currentAbsorberType === 0 ? '#67d6c7' : '#f2c545'; dc.fillText(absorberLabels[d.currentAbsorberType], 744, 255); display.texture.needsUpdate = true;
-        d.pulseLed.material.emissiveIntensity = radiationOn ? 1.4 + Math.max(0, Math.sin((state.nuclearPulseClock || 0) * 31)) * 3.2 : .08; d.pulseLed.material.color.setHex(radiationOn ? 0xffcf3d : 0x486068)
+        if (typeof d.update === 'function') d.update(state, time);
       }
       else if (d.kind === 'magneticField') {
         const stage = state.fieldStage || 0, t = Math.max(0, state.fieldTimer || 0), clamp = q => Math.max(0, Math.min(1, q)), smooth = q => { q = clamp(q); return q * q * (3 - 2 * q) };
