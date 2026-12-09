@@ -270,7 +270,7 @@ export function hairLockMesh(path, opts = {}, material = hairMat(), strandOpts =
 }
 
 // ───────────────────────────────────────────────────────── sculpted head (face points to +z)
-export const HEAD_RADII = [0.84, 1.12, 0.96];
+export const HEAD_RADII = [0.76, 1.12, 0.96];
 function gauss(x, y, z, cx, cy, cz, sx, sy, sz, amp) {
   return amp * Math.exp(-((((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2 + ((z - cz) / sz) ** 2)));
 }
@@ -291,14 +291,17 @@ function sculptHeadGeometry() {
     // Slightly flatten front facial mask smoothly (no sharp y cutoff)
     const faceMask = smoothstep((z - 0.22) / 0.55) * (1 - smoothstep((ax - 0.55) / 0.35)) * smoothstep((0.55 - y) / 0.30) * smoothstep((y + 0.85) / 0.25);
     z -= 0.055 * faceMask;
-    // Mandible: gonial jaw angle around y = -0.45 tapering cleanly into the chin
-    const lowerTaper = smoothstep((-y - 0.12) / 0.90);
-    const jawAngle = Math.exp(-(((y + 0.44) / 0.24) ** 2)) * smoothstep((ax - 0.32) / 0.35) * Math.exp(-(((z - 0.05) / 0.48) ** 2));
-    x *= (1 - 0.25 * lowerTaper) + 0.075 * jawAngle;
+    // Mandible: gonial jaw angle around y = -0.45 tapering cleanly into a forward-set chin
+    const lowerTaper = smoothstep((-y - 0.14) / 0.92);
+    const jawAngle = Math.exp(-(((y + 0.44) / 0.24) ** 2)) * smoothstep((ax - 0.30) / 0.35) * Math.exp(-(((z - 0.08) / 0.48) ** 2));
+    x *= (1 - 0.24 * lowerTaper) + 0.065 * jawAngle;
+    // Bring the lower jaw and chin forward so the profile is balanced (not receding)
+    const jawForward = smoothstep((-y - 0.22) / 0.55) * smoothstep((y + 0.98) / 0.22) * smoothstep((z + 0.05) / 0.55);
+    z += 0.155 * jawForward;
     // Tuck submental plane cleanly under the chin toward the neck
-    if (y < -0.58 && z < 0.45) {
-      const submental = smoothstep((-y - 0.58) / 0.35) * smoothstep((0.45 - z) / 0.45);
-      y += 0.14 * submental;
+    if (y < -0.62 && z < 0.42) {
+      const submental = smoothstep((-y - 0.62) / 0.34) * smoothstep((0.42 - z) / 0.42);
+      y += 0.13 * submental;
     }
 
     // 2. Sculpted facial features (in unit-sphere space before HEAD_RADII scaling)
@@ -315,8 +318,8 @@ function sculptHeadGeometry() {
       ao += orbit * 0.16;
 
       // Cheekbones (zygomatic arch) & subtle cheek hollow
-      dz += gauss(ax, y, z, 0.54, -0.07, 0.74, 0.20, 0.14, 0.32, 0.068);
-      dr += gauss(ax, y, z, 0.62, -0.08, 0.62, 0.18, 0.14, 0.35, 0.032);
+      dz += gauss(ax, y, z, 0.50, -0.07, 0.74, 0.19, 0.14, 0.32, 0.055);
+      dr += gauss(ax, y, z, 0.58, -0.08, 0.62, 0.16, 0.14, 0.35, 0.016);
       blush += gauss(ax, y, z, 0.46, -0.14, 0.82, 0.20, 0.14, 0.32, 1);
       dz -= gauss(ax, y, z, 0.42, -0.34, 0.80, 0.18, 0.14, 0.3, 0.032); // buccal hollow
       ao += gauss(ax, y, z, 0.22, -0.26, 0.88, 0.08, 0.12, 0.2, 0.08);  // soft nasolabial shadow
@@ -345,10 +348,10 @@ function sculptHeadGeometry() {
       lip += clamp(upperLip * 0.92 + lowerLip * 0.92, 0, 1);
       ao += mouthLine * 0.48 + gauss(ax, y, z, 0.22, -0.448, 0.86, 0.032, 0.022, 0.2, 0.28); // oral commissures
 
-      // Mentolabial fold & sculpted chin
-      dz -= gauss(ax, y, z, 0.0, -0.595, 0.85, 0.17, 0.052, 0.25, 0.042);
-      ao += gauss(ax, y, z, 0.0, -0.595, 0.85, 0.15, 0.045, 0.25, 0.12);
-      dz += gauss(ax, y, z, 0.0, -0.755, 0.72, 0.175, 0.125, 0.30, 0.095);
+      // Mentolabial fold & sculpted forward chin
+      dz -= gauss(ax, y, z, 0.0, -0.595, 0.85, 0.17, 0.048, 0.25, 0.038);
+      ao += gauss(ax, y, z, 0.0, -0.595, 0.85, 0.15, 0.045, 0.25, 0.10);
+      dz += gauss(ax, y, z, 0.0, -0.755, 0.76, 0.185, 0.135, 0.32, 0.145);
     }
 
     const px = (x * (1 + dr)) * HEAD_RADII[0];
@@ -421,7 +424,7 @@ const browStrands = (side, seed) => {
   const r = rng(seed), out = [];
   for (let i = 0; i < 145; i++) {
     const u = r();
-    const x = side * (0.14 + u * 0.35);
+    const x = side * (0.125 + u * 0.31);
     const arch = Math.sin(u * Math.PI * 0.88) * 0.068 - u * 0.032;
     const y = (0.205 + arch + (r() - 0.5) * 0.038) * HEAD_RADII[1];
     // Conform z smoothly to the sculpted brow-ridge curvature
@@ -489,7 +492,7 @@ export function makeHead({ skin = 0xe8b99a, hair = null, eyes = true, brows = tr
   // Sculpted ears positioned between brow line and nose base
   for (const s of [-1, 1]) {
     const ear = new THREE.Group();
-    ear.position.set(s * 0.80, -0.04, -0.08);
+    ear.position.set(s * 0.73, -0.04, -0.08);
     ear.rotation.set(-0.18, s * 0.42, s * -0.06);
     g.add(ear);
     sphere(ear, 0.14, plain, [0, 0, 0], [0.24, 1.18, 0.72], 20);                              // pinna base

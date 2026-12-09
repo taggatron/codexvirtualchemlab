@@ -794,16 +794,16 @@ export function buildMakeup() {
   if (headObj.hair) { headObj.hair.material.roughness = 0.62; headObj.hair.material.clearcoat = 0.08; headObj.hair.material.sheen = 0.15; }
   // Smooth dark scalp-volume cap tucked under the hair strands so hair looks full and natural
   const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.98, 36, 24, 0, TAU, 0, 1.52), mat(0x1b120b, { rough: 0.68 }));
-  hairCap.scale.set(0.86, 1.13, 0.98); hairCap.rotation.x = -0.35; hairCap.position.set(0, 0.06, -0.04); head.add(hairCap);
+  hairCap.scale.set(0.78, 1.13, 0.98); hairCap.rotation.x = -0.35; hairCap.position.set(0, 0.06, -0.04); head.add(hairCap);
   // White salon headband keeping hair cleanly off the forehead
-  torus(head, 0.87, 0.075, fabric(0xf7f3ed, { repeat: [6, 2] }), [0, 0.40, -0.02], [1.18, 0, 0]);
+  torus(head, 0.82, 0.072, fabric(0xf7f3ed, { repeat: [6, 2] }), [0, 0.40, -0.02], [1.18, 0, 0]);
   // Soft draped shoulders/cape base
   lat(group, [[0.55, 0.02], [1.45, 0.02], [1.32, 0.24], [0.72, 0.42], [0.56, 0.44]], fabric(0xf6f2ec, { repeat: [6, 6] }), [0, 0, -0.26], undefined, 40, true);
 
   // Conforming foundation test swatch blended neatly onto the right jawline
   const patchMat = mat(skinColour(6), { rough: 0.46, sheen: 0.35, clearcoat: 0.08 });
-  const patch = sphere(head, 0.24, patchMat, [0.36, -0.52, 0.62], [1.25, 0.68, 0.28], 24);
-  patch.rotation.set(0.28, 0.46, -0.22);
+  const patch = sphere(head, 0.23, patchMat, [0.33, -0.52, 0.72], [1.22, 0.65, 0.28], 24);
+  patch.rotation.set(0.24, 0.46, -0.20);
 
   // Side-by-side Skin vs Foundation comparison swatches on a sleek easel (left)
   const easel = group3(group, [-3.25, 0, 0.45], [0, 0.25, 0]);
