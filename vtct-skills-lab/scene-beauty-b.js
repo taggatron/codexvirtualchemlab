@@ -376,10 +376,22 @@ const RK_Y = [[-2.85, 0.12], [-2.75, 0.40], [-2.3, 0.51], [-1.0, 0.63], [0.1, 0.
 const armR = x => keyInterp(RK_Z, x);
 const armRy = x => keyInterp(RK_Y, x);
 const armCy = x => 0.5 + armRy(x) - 0.015;
-function padGeometry(w, d, h, R) {
-  const g = new THREE.BoxGeometry(w, h, d, 16, 1, 16), pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) { const yl = pos.getY(i) + h / 2, th = pos.getZ(i) / R, r = R + yl; pos.setXYZ(i, pos.getX(i), r * Math.cos(th) - R, r * Math.sin(th)); }
-  g.computeVertexNormals(); return g;
+// Conform an electrode pad layer directly to the exact tapering elliptical forearm surface at x = px.
+function padGeometry(px, w, d, h, offset = 0) {
+  const g = new THREE.BoxGeometry(w, h, d, 20, 1, 20), pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const xl = pos.getX(i), yl = pos.getY(i) + h / 2 + offset, zl = pos.getZ(i);
+    const x = px + xl, rz = armR(x), ry = armRy(x), cy = armCy(x);
+    const th = PI / 2 - clamp(zl / Math.max(rz, 0.2), -1.1, 1.1);
+    const c = Math.cos(th), s = Math.sin(th);
+    const surfZ = rz * sgnPow(c, 0.92);
+    const surfY = cy + ry * sgnPow(s, 0.92);
+    // Outward normal on the elliptical cross-section
+    const nz = c / Math.max(rz, 0.2), ny = s / Math.max(ry, 0.2), nl = Math.hypot(ny, nz) || 1;
+    pos.setXYZ(i, x, surfY + (ny / nl) * yl, surfZ + (nz / nl) * yl);
+  }
+  g.computeVertexNormals();
+  return g;
 }
 function graticuleTexture(W, Hh, quadW, quadH, ox, oy) {
   return canvasTexture(1024, 512, (c, w, h) => {
@@ -462,10 +474,15 @@ export function buildFaradic() {
   const gel = mat(0x8fb3c4, { rough: 0.25, clearcoat: 0.8, ccRough: 0.2, opacity: 0.95 }), foam = fabric(0xf3f1ec, { repeat: [1, 1], terry: false, bump: 0.5 });
   const padX = [xm - 1.2, xm + 1.2], studs = [];
   for (const px of padX) {
-    const top = armCy(px) + armRy(px), R = armR(px) * 1.14 + 0.02, pad = new THREE.Group(); pad.position.set(px, top - 0.005, AZ); group.add(pad);
-    add(pad, padGeometry(0.82, 0.82, 0.04, R), gel); add(pad, padGeometry(0.92, 0.92, 0.035, R), foam, [0, 0.04, 0]);
-    cylinder(pad, 0.085, 0.085, 0.05, chrome(), [0, 0.1, 0], undefined, 20); sphere(pad, 0.05, chrome(), [0, 0.135, 0], undefined, 14);
-    studs.push(V3(px, top + 0.135, AZ));
+    const top = armCy(px) + armRy(px);
+    const slope = Math.atan2((armCy(px + 0.08) + armRy(px + 0.08)) - (armCy(px - 0.08) + armRy(px - 0.08)), 0.16);
+    const pad = new THREE.Group(); pad.position.set(0, 0, AZ); group.add(pad);
+    const gelMesh = add(pad, padGeometry(px, 0.80, 0.80, 0.032, 0.002), gel); gelMesh.renderOrder = 3;
+    const foamMesh = add(pad, padGeometry(px, 0.88, 0.88, 0.032, 0.034), foam); foamMesh.renderOrder = 3;
+    const studGrp = new THREE.Group(); studGrp.position.set(px, top + 0.066, AZ); studGrp.rotation.z = slope; group.add(studGrp);
+    cylinder(studGrp, 0.082, 0.082, 0.045, chrome(), [0, 0.022, 0], undefined, 20);
+    sphere(studGrp, 0.048, chrome(), [0, 0.056, 0], undefined, 14);
+    studs.push(V3(px - Math.sin(slope) * 0.06, top + 0.12, AZ));
   }
   // stimulator unit
   const uPos = [-3.6, 0.07, -1.6], uRot = 0.45, unit = new THREE.Group(); unit.position.set(...uPos); unit.rotation.y = uRot; group.add(unit);
