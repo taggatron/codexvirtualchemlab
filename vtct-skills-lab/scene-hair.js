@@ -734,7 +734,7 @@ function hairTressMesh(colourHex, { width = 0.36, length = 1.05, count = 44, see
 }
 function levelChart(group, startLevel) {
   const M = baseMats();
-  const yRail = 1.98;
+  const yRail = 2.72;
   // Brushed aluminium & walnut swatch display stand
   roundedBox(group, 6.45, 0.14, 0.52, 0.04, woodMat(0xffffff, { light: '#7b583a', dark: '#4f3520' }), [levelX(5.5), 0.07, -0.35]);
   for (const sx of [levelX(0.65), levelX(10.35)]) {
@@ -756,7 +756,7 @@ function levelChart(group, startLevel) {
       ctx.fillText(String(i + 1), 64, 68);
     });
     add(holder, slabGeometry(0.42, 0.28, 0.10, 0.02), mat(0xffffff, { map: tabTex, rough: 0.35 }), [0, 0.02, 0]);
-    const tress = hairTressMesh(col, { width: 0.38, length: 1.15, count: 38, seed: 10 + i });
+    const tress = hairTressMesh(col, { width: 0.38, length: 1.92, count: 46, seed: 10 + i });
     tress.position.set(0, -0.10, 0.01);
     holder.add(tress);
   });
@@ -831,7 +831,7 @@ export function buildColour() {
   foilTress.position.set(2.65, 0.04, 1.45); foilTress.rotation.y = Math.PI / 2;
   group.add(foilTress);
 
-  const footLabel = makeLabel('', { width: 2.8 }); footLabel.position.set(0, 3.25, -0.3); group.add(footLabel);
+  const footLabel = makeLabel('', { width: 2.8 }); footLabel.position.set(0, 4.05, -0.3); group.add(footLabel);
   const mixStart = new THREE.Color(0x6e3d35), mixLight = new THREE.Color(0xb68b7a);
   return {
     group,
@@ -908,7 +908,7 @@ export function buildLighten() {
 
   const swLab = makeLabel('Level reached', { width: 1.45, font: 'bold 38px system-ui' }); swLab.position.set(0.65, 0.65, 2.05); group.add(swLab);
   const pgLab = makeLabel('', { width: 2.0, font: 'bold 36px system-ui' }); pgLab.position.set(2.45, 0.72, 2.05); group.add(pgLab);
-  const topLab = makeLabel('', { width: 2.9 }); topLab.position.set(0, 3.25, -0.3); group.add(topLab);
+  const topLab = makeLabel('', { width: 2.9 }); topLab.position.set(0, 4.05, -0.3); group.add(topLab);
 
   let key = '';
   return {

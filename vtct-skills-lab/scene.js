@@ -12,7 +12,7 @@ const VIEWS = {
   consult: { target: [0.1, 1.8, 0], dist: 11.4 }, shampoo: { target: [0, 2.3, 0], dist: 11.5 }, cut: { target: [0.4, 2.4, 0], dist: 11.2 }, style: { target: [0, 2.2, 0], dist: 11 }, makeup: { target: [0, 2.4, 0], dist: 12.2 },
   wax: { target: [-0.2, 1.7, 0], dist: 11.8 }, massage: { target: [-0.2, 1.7, 0], dist: 11.8 },
   faradic: { target: [-0.4, 2.5, 0], dist: 12.5 }, galvanic: { target: [0.4, 2.3, 0], dist: 11.2 }, tint: { target: [0.3, 2.2, 0], dist: 11.2 }, aroma: { target: [0, 1.6, 0.4], dist: 10.8 },
-  stone: { target: [0.2, 1.6, 0], dist: 10.5 }, colour: { target: [0, 1.6, 0.5], dist: 11 }, lighten: { target: [0, 1.7, 0.5], dist: 11 }, vacuum: { target: [0.5, 1.9, -0.2], dist: 11 },
+  stone: { target: [0.2, 1.6, 0], dist: 10.5 }, colour: { target: [0, 2.0, 0.4], dist: 11.8 }, lighten: { target: [0, 2.0, 0.4], dist: 11.8 }, vacuum: { target: [0.5, 1.9, -0.2], dist: 11 },
 };
 const STEP_TARGET = [0, 0.45, 1, 1];
 
