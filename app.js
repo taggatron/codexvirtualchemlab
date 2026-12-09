@@ -5297,14 +5297,15 @@ function update(dt, skipDraw = false) {
       state.nuclearSourceTransition = Math.min(1, state.nuclearSourceTransition + dt / nuclearSourceTransitionDuration); visualChanged = true;
       if (state.nuclearSourceTransition >= 1) {
         state.nuclearPreviousSource = state.nuclearSource;
-        state.nuclearStage = state.nuclearSource ? (state.nuclearAbsorber ? 4 : 2) : 0;
+        if (state.nuclearAnimProgress >= 1) state.nuclearStage = state.nuclearSource ? (state.nuclearAbsorber ? 4 : 2) : 0;
         state.toast = state.nuclearSource ? `${nuclearSources[state.nuclearSource].isotope} is locked in the source holder. The aperture, absorber slot and GM tube window are aligned.` : 'The active position is empty and all sealed sources are secure in the shielded store.';
       }
     }
     if (state.nuclearAnimProgress < 1) {
       state.nuclearAnimProgress = Math.min(1, state.nuclearAnimProgress + dt / nuclearAbsorberTransitionDuration); visualChanged = true;
       if (state.nuclearAnimProgress >= 1) {
-        state.nuclearAnimAbsorber = state.nuclearAbsorber; state.nuclearStage = state.nuclearSource ? 4 : 0;
+        state.nuclearAnimAbsorber = state.nuclearAbsorber;
+        if (state.nuclearSourceTransition >= 1) state.nuclearStage = state.nuclearSource ? 4 : 0;
         state.toast = state.nuclearAbsorber ? `${nuclearAbsorbers[state.nuclearAbsorber].short} is seated in the holder. The source–detector distance has not changed.` : 'The absorber holder is empty. The direct source–detector path is clear.';
       }
     }
@@ -5538,13 +5539,16 @@ function installPhotosynthesisMessageApi() {
   });
 }
 
-let last = performance.now(), animationFrameId = 0, animationTimerId = 0;
+let last = performance.now(), animationFrameId = 0, animationTimerId = 0, inSimulationLoop = false;
 function simulationFrameMode() {
   if (state.course === 'aaq' || state.assessmentMode) return 'idle';
   if (document.hidden || portraitPromptVisible || window.__manualSimulationTime) return 'idle';
   const id = practicals[state.selected]?.id;
   const active = state.running || state.burner || state.coolingWater || state.electroWeighing || state.pour || state.drag || state.massTransfer ||
     (state.reaction && !state.reaction.complete) || state.particles.length || lab3d.isTransitioning || lab3d.bunsenTransitionActive ||
+    (id === 'nuclear' && ((state.nuclearSourceTransition ?? 1) < 1 || (state.nuclearAnimProgress ?? 1) < 1)) ||
+    (id === 'ivdevices' && (state.ivDeviceTransition ?? 1) < 1) ||
+    (id === 'hooke' && state.hookeFocusModal && (state.hookeFocusProgress || 0) < 1) ||
     state.workspace.some(item => item.type === 'bunsen' && item.lit) || state.workspace.some(item => item.type === 'beaker' && (item.temperature || 20) > 20.05);
   if (active) return 'active';
   const ambient = ['quadrats', 'capture', 'shoretransect'].includes(id) ||
@@ -5559,12 +5563,16 @@ function requestSimulationFrame() {
   if (mode === 'idle') return;
   if (mode === 'active') {
     if (animationTimerId) { clearTimeout(animationTimerId); animationTimerId = 0 }
-    if (!animationFrameId) animationFrameId = requestAnimationFrame(loop);
+    if (!animationFrameId) {
+      if (!inSimulationLoop) last = performance.now();
+      animationFrameId = requestAnimationFrame(loop);
+    }
     return;
   }
   if (!animationFrameId && !animationTimerId) {
     animationTimerId = setTimeout(() => {
       animationTimerId = 0;
+      last = performance.now();
       animationFrameId = requestAnimationFrame(loop);
     }, 50);
   }
@@ -5573,8 +5581,13 @@ function loop(now) {
   animationFrameId = 0;
   const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
   last = now;
-  if (!window.__manualSimulationTime) update(dt);
-  requestSimulationFrame();
+  inSimulationLoop = true;
+  try {
+    if (!window.__manualSimulationTime) update(dt);
+    requestSimulationFrame();
+  } finally {
+    inSimulationLoop = false;
+  }
 }
 window.__labPerformance = {
   frameMode: () => simulationFrameMode(),
