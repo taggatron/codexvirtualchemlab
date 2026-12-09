@@ -204,7 +204,7 @@ export function buildMassage() {
     const arm = new THREE.Mesh(sweepGeometry(cv, rf, { seg: 70, radial: 22, uvLen: 4 }), skinM); arm.castShadow = true; arm.receiveShadow = true; group.add(arm);
     sphere(group, 0.31, skinM, [1.9, 0.95, sz * 1.58], [0.9, 1, 1], 28);
     const hand = makeHand({ skin: SKIN }); hand.scale.setScalar(0.62); hand.rotation.order = 'YXZ'; hand.rotation.set(PI, PI / 2, 0);
-    hand.position.set(-1.15, 0.78, sz * 1.5); hand.userData.setCurl(0.35); group.add(hand);
+    hand.position.set(-0.98, 0.80, sz * 1.5); hand.userData.setCurl(0.32); group.add(hand);
   }
   // head turned on a pillow, wrapped in a towel turban
   const headRig = new THREE.Group(); headRig.position.set(3.1, 1.38, 0.05); headRig.rotation.z = -PI / 2; headRig.rotation.x = 0; group.add(headRig);
@@ -370,8 +370,12 @@ export function buildGalvanic() {
 }
 
 // ═══════════════════════════════════════════ Faradic: pulse frequency
-const RK = [[-2.85, 0.14], [-2.75, 0.45], [-2.3, 0.58], [-1.0, 0.72], [0.1, 0.6], [1.0, 0.46], [1.95, 0.33], [2.15, 0.26], [2.3, 0.06]];
-const armR = x => keyInterp(RK, x), armCy = x => 0.5 + armR(x) * 0.88 - 0.02;
+// Continuous anatomical profile from elbow (-2.85) -> forearm -> narrowed oval wrist (1.65..2.05) -> metacarpal palm (2.05..2.85)
+const RK_Z = [[-2.85, 0.14], [-2.75, 0.45], [-2.3, 0.58], [-1.0, 0.72], [0.1, 0.60], [1.0, 0.44], [1.65, 0.33], [1.95, 0.30], [2.25, 0.36], [2.62, 0.41], [2.80, 0.35], [2.90, 0.06]];
+const RK_Y = [[-2.85, 0.12], [-2.75, 0.40], [-2.3, 0.51], [-1.0, 0.63], [0.1, 0.52], [1.0, 0.37], [1.65, 0.24], [1.95, 0.18], [2.25, 0.15], [2.62, 0.125], [2.80, 0.10], [2.90, 0.04]];
+const armR = x => keyInterp(RK_Z, x);
+const armRy = x => keyInterp(RK_Y, x);
+const armCy = x => 0.5 + armRy(x) - 0.015;
 function padGeometry(w, d, h, R) {
   const g = new THREE.BoxGeometry(w, h, d, 16, 1, 16), pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) { const yl = pos.getY(i) + h / 2, th = pos.getZ(i) / R, r = R + yl; pos.setXYZ(i, pos.getX(i), r * Math.cos(th) - R, r * Math.sin(th)); }
@@ -399,16 +403,50 @@ export function buildFaradic() {
   roundedBox(group, 6.4, 0.5, 2.1, 0.2, mat(0xd9d2c4, { rough: 0.45, clearcoat: 0.3, ccRough: 0.4, bumpMap: noiseTexture({ size: 256, seed: 9, octaves: 3, repeat: [4, 2] }), bumpScale: 0.2 }), [-0.1, 0.25, AZ]);
   roundedBox(group, 1.25, 1.0, 1.9, 0.26, fabric(0xf2eee5, { repeat: [1, 1], terry: true }), [-3.0, 1.0, AZ]);
   roundedBox(group, 1.25, 0.1, 1.5, 0.04, fabric(0xdfe6e2, { repeat: [1, 1], terry: true }), [-3.0, 1.52, AZ]).rotation.z = 0.02;
-  // forearm (lofted, elliptical cross-section) and hand
-  const skin = skinMat(SKIN, { bump: 0.5 });
-  const arm = new THREE.Mesh(gridGeometry(120, 56, (u, v, p) => {
-    const x = lerp(-2.85, 2.3, u), R = armR(x), th = v * TAU, s = Math.sin(th);
-    p[0] = x; p[2] = AZ + R * sgnPow(Math.cos(th), 0.9); p[1] = armCy(x) + R * 0.88 * sgnPow(s, 0.9) - (s < 0 ? 0.03 * R : 0); p[3] = u * 5; p[4] = v * 2;
-  }, { poles: true }), skin); arm.castShadow = true; arm.receiveShadow = true; group.add(arm);
-  const hand = makeHand({ skin: SKIN }); hand.scale.setScalar(0.86); hand.rotation.y = PI / 2; hand.position.set(2.5, 0.6, AZ); hand.userData.setCurl(0.12); group.add(hand);
-  for (const dz of [-0.11, 0, 0.11]) { const cord = sphere(group, 1, skin, [1.2, armCy(1.2) + armR(1.2) * 0.88 - 0.008, AZ + dz], [0.9, 0.04, 0.045], 14); }
+  // continuous lofted forearm -> wrist -> palm (zero seam gap, anatomical wrist taper & metacarpal flare)
+  const skin = skinMat(SKIN, { bump: 0.45 });
+  const nailM = mat(0xf3d4cc, { rough: 0.18, clearcoat: 0.9, ccRough: 0.08 });
+  const arm = new THREE.Mesh(gridGeometry(150, 56, (u, v, p) => {
+    const x = lerp(-2.85, 2.90, u), rz = armR(x), ry = armRy(x), th = v * TAU, c = Math.cos(th), s = Math.sin(th);
+    // Subtle ulnar styloid bone prominence at outer wrist + soft dorsal arch on the hand
+    const ulnar = 0.022 * gauss(x, 1.88, 0.14) * Math.max(0, -c) * Math.max(0, s);
+    const palmSquare = smoothstep((x - 1.95) / 0.55);
+    const exp = mix(0.92, 0.72, palmSquare);
+    p[0] = x;
+    p[2] = AZ + rz * sgnPow(c, exp) - ulnar * 0.4;
+    p[1] = armCy(x) + ry * sgnPow(s, exp) + ulnar - 0.022 * ry * Math.max(0, -s);
+    p[3] = u * 6; p[4] = v * 2;
+  }, { poles: true, seam: true }), skin);
+  arm.castShadow = true; arm.receiveShadow = true; group.add(arm);
+
+  // Subtle extensor tendons running smoothly across the distal forearm and wrist
+  for (const dz of [-0.10, 0, 0.10]) {
+    const cord = sphere(group, 1, skin, [1.55, armCy(1.55) + armRy(1.55) - 0.01, AZ + dz], [0.58, 0.022, 0.032], 14);
+    cord.castShadow = false;
+  }
+
+  // Sculpted fingers & thumb emerging seamlessly from the continuous palm/knuckles
+  const handY = armCy(2.72);
+  [[-0.27, 0.44, 0.056], [-0.09, 0.52, 0.060], [0.09, 0.49, 0.059], [0.26, 0.39, 0.050]].forEach(([dz, len, r0]) => {
+    const f = new THREE.Group(); f.position.set(2.79, handY + 0.005, AZ + dz); group.add(f);
+    const seg = [len * 0.42, len * 0.32, len * 0.26]; let px = 0;
+    seg.forEach((l, i) => {
+      const rad = r0 * (1 - i * 0.11);
+      add(f, new THREE.CapsuleGeometry(rad, Math.max(0.03, l - rad * 1.15), 6, 14), skin, [px + l / 2, -i * 0.012, 0], [0, 0, PI / 2]);
+      if (i === 2) {
+        const nail = sphere(f, rad * 0.84, nailM, [px + l * 0.64, rad * 0.82 - i * 0.012, 0], [1.05, 0.22, 0.85], 12);
+        nail.castShadow = false;
+      }
+      px += l;
+    });
+  });
+  const thumb = new THREE.Group(); thumb.position.set(2.38, handY - 0.015, AZ + 0.32); thumb.rotation.set(0.04, -0.58, -0.05); group.add(thumb);
+  add(thumb, new THREE.CapsuleGeometry(0.068, 0.16, 6, 14), skin, [0.12, 0, 0], [0, 0, PI / 2]);
+  add(thumb, new THREE.CapsuleGeometry(0.058, 0.13, 6, 14), skin, [0.32, -0.01, 0], [0, 0, PI / 2]);
+  const tNail = sphere(thumb, 0.048, nailM, [0.39, 0.042, 0], [1.05, 0.22, 0.85], 12); tNail.castShadow = false;
+
   // muscle belly: sculpted spindle that bulges with tension
-  const xm = -0.8, ytop = armCy(xm) + armR(xm) * 0.88;
+  const xm = -0.8, ytop = armCy(xm) + armRy(xm);
   const musGeo = new THREE.SphereGeometry(1, 72, 40); musGeo.rotateZ(PI / 2);
   { const pos = musGeo.attributes.position; for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), k = Math.pow(Math.max(0, 1 - px * px), 0.18); pos.setY(i, pos.getY(i) * k); pos.setZ(i, pos.getZ(i) * k * (1 + 0.1 * Math.cos(px * 5))); } musGeo.computeVertexNormals(); }
   const fibre = canvasTexture(256, 256, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); const r = rng(33); for (let i = 0; i < 260; i++) { c.strokeStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${0.05 + r() * 0.12})`; c.lineWidth = 1 + r() * 2.5; const y = r() * h; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 10, w * 0.7, y + (r() - 0.5) * 10, w, y + (r() - 0.5) * 8); c.stroke(); } }, { srgb: false, repeat: [1, 1] });
@@ -419,7 +457,7 @@ export function buildFaradic() {
   const gel = mat(0x8fb3c4, { rough: 0.25, clearcoat: 0.8, ccRough: 0.2, opacity: 0.95 }), foam = fabric(0xf3f1ec, { repeat: [1, 1], terry: false, bump: 0.5 });
   const padX = [xm - 1.2, xm + 1.2], studs = [];
   for (const px of padX) {
-    const top = armCy(px) + armR(px) * 0.88, R = armR(px) * 1.14 + 0.02, pad = new THREE.Group(); pad.position.set(px, top - 0.005, AZ); group.add(pad);
+    const top = armCy(px) + armRy(px), R = armR(px) * 1.14 + 0.02, pad = new THREE.Group(); pad.position.set(px, top - 0.005, AZ); group.add(pad);
     add(pad, padGeometry(0.82, 0.82, 0.04, R), gel); add(pad, padGeometry(0.92, 0.92, 0.035, R), foam, [0, 0.04, 0]);
     cylinder(pad, 0.085, 0.085, 0.05, chrome(), [0, 0.1, 0], undefined, 20); sphere(pad, 0.05, chrome(), [0, 0.135, 0], undefined, 14);
     studs.push(V3(px, top + 0.135, AZ));

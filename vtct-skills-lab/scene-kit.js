@@ -528,24 +528,68 @@ export function makeHead({ skin = 0xe8b99a, hair = null, eyes = true, brows = tr
     tint(color) { skinMaterial.color.copy(color); plain.color.copy(color); } };
 }
 
-// ───────────────────────────────────────────────────────── hand (palm along x, fingers along +z)
-export function makeHand({ skin = 0xe3b090 } = {}) {
+// ───────────────────────────────────────────────────────── hand (palm along x, fingers along +z, wrist toward -z)
+function sculptPalmGeometry(includeWrist = true) {
+  const g = new THREE.SphereGeometry(1, 48, 36), pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const ux = pos.getX(i), uy = pos.getY(i), uz = pos.getZ(i);
+    // Map uz ∈ [-1, 1] -> z ∈ [-0.62, +0.44] (wrist at -z, knuckles at +z)
+    const zMin = includeWrist ? -0.64 : -0.42;
+    const z = lerp(zMin, 0.44, (uz + 1) * 0.5);
+    const t = clamp((z - (-0.52)) / 0.90, 0, 1); // 0 = wrist, 1 = knuckles
+    // Cross-section width & thickness: oval wrist smoothly flaring & flattening into metacarpal palm
+    const halfW = includeWrist
+      ? lerp(0.30, 0.47, smoothstep(t)) + 0.045 * Math.exp(-(((t - 0.58) / 0.28) ** 2))
+      : lerp(0.36, 0.47, smoothstep(t));
+    const halfH = includeWrist
+      ? lerp(0.175, 0.105, smoothstep(t)) + 0.018 * Math.exp(-(((t - 0.65) / 0.25) ** 2))
+      : lerp(0.13, 0.105, smoothstep(t));
+    // Soften ends without pinching too sharply
+    const endScale = Math.sqrt(Math.max(0.001, 1 - uz * uz));
+    const rx = (ux / Math.max(endScale, 1e-4)), ry = (uy / Math.max(endScale, 1e-4));
+    const cap = Math.pow(endScale, 0.55);
+    let px = rx * halfW * cap;
+    let py = ry * halfH * cap;
+    // Slight dorsal arch (back of hand slightly convex, palm gently cupped)
+    py += 0.025 * Math.cos(rx * 1.4) * smoothstep(t) * (1 - Math.abs(uz) * 0.6);
+    // Thenar (thumb-base) fleshy pad on +x, lower palm
+    const thenar = Math.exp(-(((px - 0.28) / 0.20) ** 2)) * Math.exp(-(((z + 0.06) / 0.24) ** 2));
+    py -= thenar * 0.045 * smoothstep(-ry + 0.3);
+    px += thenar * 0.055 * smoothstep(rx);
+    pos.setXYZ(i, px, py, z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+export function makeHand({ skin = 0xe3b090, wrist = true } = {}) {
   const g = new THREE.Group(), m = skinMat(skin);
-  roundedBox(g, 0.95, 0.2, 0.85, 0.09, m, [0, 0, 0]);
+  const nailM = mat(0xf3d4cc, { rough: 0.18, clearcoat: 0.9, ccRough: 0.08 });
+  const palm = new THREE.Mesh(sculptPalmGeometry(wrist), m);
+  palm.castShadow = true; palm.receiveShadow = true; g.add(palm);
+
   const fingers = [];
-  [[-0.34, 0.5], [-0.12, 0.58], [0.1, 0.55], [0.31, 0.46]].forEach(([x, len]) => {
-    const root = new THREE.Group(); root.position.set(x, 0, 0.4); g.add(root);
-    const seg = [len * 0.4, len * 0.33, len * 0.27], joints = []; let parent = root;
+  [[-0.33, 0.50, 0.062], [-0.11, 0.60, 0.067], [0.11, 0.56, 0.066], [0.32, 0.45, 0.056]].forEach(([x, len, r0]) => {
+    const root = new THREE.Group(); root.position.set(x, 0.005, 0.37); g.add(root);
+    const seg = [len * 0.42, len * 0.32, len * 0.26], joints = []; let parent = root;
     seg.forEach((l, i) => {
       const j = new THREE.Group(); parent.add(j); if (i) j.position.z = seg[i - 1];
-      add(j, new THREE.CapsuleGeometry(0.068 - i * 0.006, l - 0.1, 6, 12), m, [0, 0, l / 2], [Math.PI / 2, 0, 0]);
-      sphere(j, 0.07 - i * 0.006, m, [0, 0, 0], undefined, 12); joints.push(j); parent = j;
+      const rad = r0 * (1 - i * 0.11);
+      add(j, new THREE.CapsuleGeometry(rad, Math.max(0.03, l - rad * 1.15), 6, 14), m, [0, 0, l / 2], [Math.PI / 2, 0, 0]);
+      if (i === 2) {
+        const nail = sphere(j, rad * 0.85, nailM, [0, rad * 0.82, l * 0.62], [0.85, 0.22, 1.05], 12);
+        nail.castShadow = false;
+      }
+      joints.push(j); parent = j;
     });
     fingers.push(joints);
   });
-  const thumb = new THREE.Group(); thumb.position.set(0.5, 0, 0.1); thumb.rotation.y = -0.7; g.add(thumb);
-  add(thumb, new THREE.CapsuleGeometry(0.078, 0.2, 6, 12), m, [0, 0, 0.16], [Math.PI / 2, 0, 0]); add(thumb, new THREE.CapsuleGeometry(0.07, 0.14, 6, 12), m, [0, 0, 0.42], [Math.PI / 2, 0, 0]);
-  g.userData.setCurl = c => fingers.forEach(f => f.forEach((j, i) => { j.rotation.x = c * (0.35 + i * 0.25); }));
+  // Thumb emerging smoothly from the thenar pad
+  const thumb = new THREE.Group(); thumb.position.set(0.39, -0.02, -0.02); thumb.rotation.set(0.08, -0.58, 0.06); g.add(thumb);
+  add(thumb, new THREE.CapsuleGeometry(0.078, 0.19, 6, 14), m, [0, 0, 0.14], [Math.PI / 2, 0, 0]);
+  add(thumb, new THREE.CapsuleGeometry(0.068, 0.14, 6, 14), m, [0, 0, 0.37], [Math.PI / 2, 0, 0]);
+  const tNail = sphere(thumb, 0.056, nailM, [0, 0.054, 0.44], [0.85, 0.22, 1.05], 12); tNail.castShadow = false;
+
+  g.userData.setCurl = c => fingers.forEach(f => f.forEach((j, i) => { j.rotation.x = c * (0.32 + i * 0.24); }));
   g.userData.setCurl(0.15);
   return g;
 }
