@@ -17,6 +17,7 @@ class DeferredLabRenderer {
   constructor(target) {
     this.canvas = target; this.impl = null; this.loading = null; this.failed = false;
     this.loadStartTime = 0; this.compileStartTime = 0;
+    this.switching = false; this.switchStartTime = 0; this.switchRaf = 0; this.switchTimer = 0;
     this.resizeArgs = null; this.lastRenderArgs = null; this.pendingSignature = '';
     target.style.visibility = 'hidden';
   }
@@ -52,21 +53,57 @@ class DeferredLabRenderer {
     if (this.impl || this.loading || this.failed) return;
     this.ensureLoaded();
   }
+  beginPracticalSwitch() {
+    if (!this.impl?.available || this.impl.contextLost) return;
+    if (this.switchRaf) { cancelAnimationFrame(this.switchRaf); this.switchRaf = 0; }
+    if (this.switchTimer) { clearTimeout(this.switchTimer); this.switchTimer = 0; }
+    this.switching = true;
+    this.switchStartTime = performance.now();
+    this.canvas.style.visibility = 'hidden';
+    this.switchRaf = requestAnimationFrame(() => {
+      this.switchRaf = 0;
+      this.switchTimer = setTimeout(() => {
+        this.switchTimer = 0;
+        this.commitPracticalSwitch();
+      }, 0);
+    });
+  }
+  commitPracticalSwitch() {
+    if (!this.switching) return;
+    this.switching = false;
+    this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw'));
+  }
+  flushPendingSwitch() {
+    if (this.switchRaf) { cancelAnimationFrame(this.switchRaf); this.switchRaf = 0; }
+    if (this.switchTimer) { clearTimeout(this.switchTimer); this.switchTimer = 0; }
+    this.switching = false;
+  }
   resize(...args) { this.resizeArgs = args; this.impl?.resize(...args) }
-  render(...args) { this.lastRenderArgs = args; if (this.impl) this.impl.render(...args); else this.preload() }
+  render(...args) {
+    this.lastRenderArgs = args;
+    if (this.switching) return;
+    if (this.impl) {
+      this.impl.render(...args);
+      if (this.sceneVisible && this.canvas.style.visibility === 'hidden') this.canvas.style.visibility = 'visible';
+    } else this.preload();
+  }
   projectToScreen(...args) { return this.impl?.projectToScreen(...args) || null }
   posFromScreen(...args) { return this.impl?.posFromScreen(...args) || null }
   advanceBunsenLoad(...args) { return this.impl?.advanceBunsenLoad(...args) || false }
   bunsenLoadState() { return this.impl?.bunsenLoadState() || null }
   get available() { return !!this.impl?.available }
   get unavailable() { return this.failed || (!!this.impl && !this.impl.available) }
-  get sceneVisible() { return !!(this.impl?.available && !this.impl.contextLost && !this.impl.sceneCompiling && !this.impl.pendingCanvasReveal) }
+  get sceneVisible() { return !!(this.impl?.available && !this.impl.contextLost && !this.impl.sceneCompiling && !this.impl.pendingCanvasReveal && !this.switching) }
   get isLoading() { return !this.sceneVisible && !this.unavailable }
   get loadStatus() {
     if (this.unavailable) return { progress: 0, label: '3D laboratory unavailable', detail: 'WebGL could not be initialised in this browser. Method, controls and results remain available.' };
     if (this.impl?.contextLost) return { progress: .55, label: 'Restoring 3D laboratory…', detail: 'Rebuilding graphics context' };
     if (this.sceneVisible) return { progress: 1, label: 'Ready', detail: '' };
     const now = performance.now();
+    if (this.switching) {
+      const elapsed = this.switchStartTime ? Math.max(0, now - this.switchStartTime) : 0;
+      return { progress: .32 + .52 * (1 - Math.exp(-elapsed / 120)), label: 'Loading 3D laboratory…', detail: 'Building interactive apparatus' };
+    }
     if (this.impl?.available) {
       const elapsed = this.compileStartTime ? Math.max(0, now - this.compileStartTime) : 0;
       return { progress: .74 + .22 * (1 - Math.exp(-elapsed / 380)), label: 'Preparing 3D laboratory…', detail: 'Compiling materials and apparatus' };
@@ -75,7 +112,13 @@ class DeferredLabRenderer {
     return { progress: .12 + .58 * (1 - Math.exp(-elapsed / 850)), label: 'Loading 3D laboratory…', detail: 'Downloading interactive apparatus' };
   }
   get loadProgress() { return this.loadStatus.progress }
-  get info() { return this.impl?.info || { enabled: false, renderer: this.failed ? 'unavailable' : this.loading ? 'WebGL / Three.js loading' : 'deferred', objects: 0, context_lost: false, scene_compiling: !!this.loading && !this.failed, scene_warmup_frames: 0, canvas_visible: false } }
+  get info() {
+    if (this.impl) {
+      const base = this.impl.info;
+      return this.switching ? { ...base, scene_compiling: true, canvas_visible: false } : base;
+    }
+    return { enabled: false, renderer: this.failed ? 'unavailable' : this.loading ? 'WebGL / Three.js loading' : 'deferred', objects: 0, context_lost: false, scene_compiling: !!this.loading && !this.failed, scene_warmup_frames: 0, canvas_visible: false };
+  }
   get isTransitioning() { return !!this.impl?.isTransitioning }
   get bunsenTransitionActive() { return !!this.impl?.bunsenTransitionActive }
   get thermiteGlowFraction() { return this.impl?.thermiteGlowFraction || 0 }
@@ -1262,15 +1305,40 @@ function sidebar() {
     const i = p.originalIndex;
     const yy = metrics.contentTop + idx * metrics.gap - scroll, sel = i === state.selected;
     if (yy + metrics.cardH < metrics.contentTop || yy > metrics.contentBottom) return;
-    rr(10, yy, w - 20, metrics.cardH, 10, sel ? '#fff' : 'rgba(255,255,255,.34)', sel ? p.color : 'rgba(200,211,213,.5)');
-    if (sel) { ctx.fillStyle = p.color; ctx.fillRect(10, yy + 7, 4, metrics.cardH - 14) }
+    const cardX = 10, cardW = w - 20, cardH = metrics.cardH;
+    const loadingCard = sel && lab3d.isLoading;
+    if (loadingCard) {
+      const q = Math.max(.08, Math.min(1, lab3d.loadProgress));
+      rr(cardX, yy, cardW, cardH, 10, '#e7f7f4', null);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(cardX, yy, cardW, cardH, 10);
+      ctx.clip();
+      const fill = ctx.createLinearGradient(cardX, yy, cardX, yy + cardH);
+      fill.addColorStop(0, '#4fc3b5');
+      fill.addColorStop(1, '#087f75');
+      ctx.fillStyle = fill;
+      ctx.fillRect(cardX, yy, cardW * q, cardH);
+      ctx.restore();
+      rr(cardX, yy, cardW, cardH, 10, null, C.teal);
+    } else {
+      rr(cardX, yy, cardW, cardH, 10, sel ? '#fff' : 'rgba(255,255,255,.34)', sel ? p.color : 'rgba(200,211,213,.5)');
+      if (sel) { ctx.fillStyle = p.color; ctx.fillRect(cardX, yy + 7, 4, cardH - 14) }
+    }
     ctx.fillStyle = sel ? p.color : '#dde6e6';
-    ctx.beginPath(); ctx.arc(36, yy + metrics.cardH / 2, 15, 0, 7); ctx.fill();
-    text(p.icon, 36, yy + metrics.cardH / 2, p.icon === 'pH' ? 9 : 15, sel ? '#fff' : '#526870', 800, 'center');
-    text(p.title, 59, yy + metrics.cardH * .36, 13, sel ? C.ink : '#526870', 750);
-    text(p.sub, 59, yy + metrics.cardH * .71, 9.5, C.muted, 550);
-    const hitTop = Math.max(yy, metrics.contentTop), hitBottom = Math.min(yy + metrics.cardH, metrics.contentBottom);
-    hit('practical', 10, hitTop, w - 20, Math.max(0, hitBottom - hitTop), i)
+    ctx.beginPath(); ctx.arc(36, yy + cardH / 2, 15, 0, 7); ctx.fill();
+    if (loadingCard) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,.88)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(36, yy + cardH / 2, 15, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    text(p.icon, 36, yy + cardH / 2, p.icon === 'pH' ? 9 : 15, sel ? '#fff' : '#526870', 800, 'center');
+    text(p.title, 59, yy + cardH * .36, 13, loadingCard ? '#081b23' : sel ? C.ink : '#526870', 750);
+    text(p.sub, 59, yy + cardH * .71, 9.5, loadingCard ? '#122f38' : C.muted, loadingCard ? 600 : 550);
+    const hitTop = Math.max(yy, metrics.contentTop), hitBottom = Math.min(yy + cardH, metrics.contentBottom);
+    hit('practical', cardX, hitTop, cardW, Math.max(0, hitBottom - hitTop), i)
   });
   ctx.restore();
   ctx.fillStyle = '#eef3f2'; ctx.fillRect(x, metrics.contentBottom, w, H - metrics.contentBottom);
@@ -2335,11 +2403,11 @@ function drawLabLoadingView(x, y, w, h, p) {
 
   const barY = cardY + 67;
   const barH = 8;
-  rr(innerX, barY, innerW, barH, barH / 2, '#dce7ea');
+  rr(innerX, barY, innerW, barH, barH / 2, '#e7f7f4', '#b9ded9');
   const fillW = Math.max(16, innerW * progress);
-  const fillGrad = ctx.createLinearGradient(innerX, barY, innerX + innerW, barY);
-  fillGrad.addColorStop(0, C.teal);
-  fillGrad.addColorStop(1, C.cyan);
+  const fillGrad = ctx.createLinearGradient(innerX, barY, innerX, barY + barH);
+  fillGrad.addColorStop(0, '#4fc3b5');
+  fillGrad.addColorStop(1, '#087f75');
   rr(innerX, barY, fillW, barH, barH / 2, fillGrad);
 
   // Subtle animated shimmer across the active progress fill
@@ -4495,12 +4563,14 @@ canvas.addEventListener('pointerdown', e => {
       else if (practicals[state.selected].id === 'capture') resetCapturePractical();
       else if (practicals[state.selected].id === 'shoretransect') resetShoreTransectPractical();
       else if (practicals[state.selected].id === 'ripple') resetRipplePractical();
+      if (lab3d.available) lab3d.beginPracticalSwitch();
     }
-    draw();
+    draw(lab3d.switching);
   } else if (r.id === 'dose-add') { applyDose(); draw() }
   else if (r.id === 'dose-cancel') { state.dose = null; state.toast = 'Dose cancelled.'; draw() }
   else if (r.id === 'dose-slider') { const reagent = reactantShelf.find(a => a.id === state.dose?.reactantId), ratio = Math.max(0, Math.min(1, (point.x - r.data.x) / r.data.w)); if (reagent) state.dose.amount = Math.max(reagent.step, Math.round((ratio * reagent.max) / reagent.step) * reagent.step); state.drag = { kind: 'dose-slider', x: point.x, y: point.y, startX: point.x, startY: point.y, sliderX: r.data.x, sliderW: r.data.w, moved: false }; canvas.setPointerCapture?.(e.pointerId); draw() }
   else if (r.id === 'practical') {
+    const switchingPractical = r.data !== state.selected;
     state.selected = r.data; state.running = false; state.complete = false; state.progress = 0; state.points = [];
     state.methodStepSelection = null;
     state.temp = practicals[r.data].id === 'free' ? 20 : 25; state.volume = 0; state.ph = 7; state.burner = false; state.coolingWater = false; state.transferred = 0;
@@ -4508,7 +4578,8 @@ canvas.addEventListener('pointerdown', e => {
     state.tab = practicals[r.data].id === 'free' ? 'equipment' : 'bench';
     const selectedId = practicals[r.data].id;
     if (selectedId === 'rates') resetRatesPractical(); else if (selectedId === 'mass') resetMassPractical(); else if (selectedId === 'hydrogen') resetHydrogenPractical(); else if (selectedId === 'electro') resetElectroPractical(); else if (selectedId === 'titration') resetTitrationPractical(); else if (selectedId === 'thermite') resetThermitePractical(); else if (selectedId === 'starchleaf') resetStarchPractical(); else if (selectedId === 'lipase') resetLipasePractical(); else if (selectedId === 'transformation') resetTransformationPractical(); else if (selectedId === 'respiration') resetRespirationPractical(); else if (selectedId === 'antibiotics') resetAntibioticPractical(); else if (selectedId === 'osmosis') resetOsmosisPractical(); else if (selectedId === 'agardiffusion') resetAgarDiffusionPractical(); else if (selectedId === 'potometer') resetPotometerPractical(); else if (selectedId === 'quadrats') resetQuadratPractical(); else if (selectedId === 'capture') resetCapturePractical(); else if (selectedId === 'shoretransect') resetShoreTransectPractical(); else if (selectedId === 'ripple') resetRipplePractical(); else if (selectedId === 'electromagnet') resetElectromagnetPractical(); else if (selectedId === 'convection') resetConvectionPractical(); else if (selectedId === 'conduction') resetConductionPractical(); else if (selectedId === 'thermal') resetThermalPractical(); else if (selectedId === 'density') resetDensityPractical(); else if (selectedId === 'hooke') resetHookePractical(); else if (selectedId === 'specificheat') resetSpecificHeatPractical(); else if (selectedId === 'latentheat') resetLatentHeatPractical(); else if (selectedId === 'wirelength') resetWireLengthPractical(); else if (selectedId === 'ivdevices') resetIvDevicePractical(); else if (selectedId === 'fieldlines') resetFieldLinePractical(); else if (selectedId === 'nuclear') resetNuclearPractical(); else state.toast = selectedId === 'free' ? 'Click equipment to add it, or drag it onto the bench.' : selectedId === 'water' ? 'Glassware assembled. Start the cooling water before switching on the electric heating mantle.' : `${practicals[r.data].gear.join(', ')} loaded onto the bench.`;
-    draw()
+    if (switchingPractical && lab3d.available) lab3d.beginPracticalSwitch();
+    draw(lab3d.switching);
   }
   else if (r.id === 'crucible-lid') { state.methodStepSelection = null; removeMassLid(); draw() }
   else if (r.id === 'chrom-dye') { state.chromSelectedDye = r.data; const pigment = chromPigments.find(d => d.id === r.data); state.toast = `${pigment?.label || 'Pigment'} selected — measure from the graphite baseline.`; draw() }
@@ -4663,8 +4734,6 @@ function update(dt, skipDraw = false) {
   if (id === 'salts' && state.running) { state.saltsTimer += dt; if (state.saltsStage === 1 && state.saltsTimer > 2.5) { state.running = false; state.toast = 'Copper oxide added. The solution turns blue as it reacts.' } if (state.saltsStage === 2 && state.saltsTimer > 3) { state.running = false; state.toast = 'Filtration complete. Clear blue filtrate collected.' } if (state.saltsStage === 3 && state.saltsTimer > 4) { state.running = false; state.burner = false; state.toast = 'Solution concentrated. Ready to cool and crystallise.' } if (state.saltsStage === 4 && state.saltsTimer > 5) { state.running = false; state.complete = true; state.toast = 'Crystallisation complete. Pure, dry crystals formed.' } if (!skipDraw) draw(); return }
   if (id === 'mass' && state.massTransfer) { state.massTransfer.t += dt; state.temp = Math.max(25, state.temp - dt * 22); if (state.massTransfer.t >= 1.55) { const direction = state.massTransfer.direction; state.massTransfer = null; if (direction === 'toTripod') { state.massStage = 2; state.toast = 'Crucible placed on the gauze. Click its rounded lid to reveal the magnesium ribbon.' } else { state.massStage = 7; state.massAfter = 4.18; state.complete = true; state.temp = 25; state.toast = 'Final mass settled at 4.18 g. The increase is oxygen combined with magnesium.' } } if (!skipDraw) draw(); return }
   if (id === 'mass' && state.massStage === 4 && state.running) { state.time += dt; state.progress = Math.min(1, state.progress + dt / 7); state.temp = 25 + 68 * state.progress; if (state.progress >= 1) { state.running = false; state.burner = false; state.massStage = 5; state.temp = 93; state.toast = 'Reaction complete: flaky white magnesium oxide has formed. Cool it, then reweigh.' } if (!skipDraw) draw(); return }
-  if (id === 'hydrogen' && state.running && state.hydrogenStage >= 1 && state.hydrogenStage <= 4) { state.time += dt; state.hydrogenTimer += dt; if (state.hydrogenStage === 1) { const q = Math.min(1, state.hydrogenTimer / 2.25); state.transferred = q; state.progress = .04 + .11 * q; state.ph = 7 - 5.5 * q; state.temp = 25 + 1.5 * q; if (q >= 1) { state.hydrogenStage = 2; state.hydrogenTimer = 0; state.toast = 'The acid is reacting with magnesium. A thumb seals the tube while hydrogen collects.' } } else if (state.hydrogenStage === 2) { const q = Math.min(1, state.hydrogenTimer / 3.4); state.hydrogenGas = 40 * q; state.volume = state.hydrogenGas; state.progress = .15 + .65 * q; state.temp = 26.5 + 2.5 * q; const last = state.points.at(-1); if (!last || state.time - last.t > .7) state.points.push(graphReading()); if (q >= 1) { state.hydrogenStage = 3; state.hydrogenTimer = 0; state.running = false; state.hydrogenGas = 40; state.volume = 40; state.progress = .8; state.points.push(graphReading()); state.toast = 'Hydrogen collected. Keep the tube sealed, then test it with the lit splint.' } } else if (state.hydrogenStage === 4) { const q = Math.min(1, state.hydrogenTimer / 1.25); if (state.hydrogenTimer >= .38) playSqueakyPop(); const burn = Math.max(0, Math.min(1, (state.hydrogenTimer - .38) / .52)); state.hydrogenGas = 40 * (1 - burn); state.volume = state.hydrogenGas; state.progress = .8 + .2 * q; state.temp = 29 + 7 * Math.sin(q * Math.PI); if (q >= 1) { state.hydrogenStage = 5; state.running = false; state.complete = true; state.hydrogenGas = 0; state.volume = 0; state.progress = 1; state.temp = 25; state.toast = 'Squeaky pop confirmed: the hydrogen ignited and the flame travelled rapidly up the tube.' } } if (!skipDraw) draw(); return }
-  if (id === 'electro' && state.electroWeighing) { state.electroWeighTimer = Math.min(electroWeighDuration, state.electroWeighTimer + dt); const phase = electroWeighPhase(); state.toast = phase === 'lifting from solution' ? 'The released cathode is lifting clear of the copper chloride solution.' : phase === 'moving to balance' ? 'The copper-coated cathode is moving across to the electronic balance.' : phase === 'lowering onto balance' ? 'The cathode is rotating flat and lowering onto the balance pan.' : 'The electronic balance reading is settling.'; if (state.electroWeighTimer >= electroWeighDuration) { state.electroWeighing = false; state.electroRecorded = true; state.tab = 'graph'; state.toast = 'Cathode settled at 13.24 g: a 0.84 g increase from deposited copper.' } if (!skipDraw) draw(); return }
   if (id === 'flame' && state.running) { const salt = flameTestSalts[state.flameTestSalt]; state.flameTestTimer += dt; state.time += dt; if (state.flameTestStage === 1) { if (state.flameTestTimer < .65) state.toast = `Moving the clean spatula above the ${salt.formula} sample jar.`; else if (state.flameTestTimer < 1.35) state.toast = `Scooping a small amount of ${salt.salt}.`; else state.toast = `${salt.formula} crystals are resting on the metal spatula.`; if (state.flameTestTimer >= 2.15) { state.flameTestStage = 2; state.flameTestTimer = 0; state.running = false; state.toast = `${salt.formula} loaded. Insert the spatula into the hottest part of the blue flame.` } } else if (state.flameTestStage === 3) { if (state.flameTestTimer < 1.05) state.toast = 'The loaded spatula is approaching the roaring blue flame.'; else state.toast = `The blue flame is changing to ${salt.flame}: ${salt.symbol} detected.`; if (state.flameTestTimer >= 3.15) { state.flameTestStage = 4; state.flameTestTimer = 0; state.running = false; if (!state.flameTestTested.includes(state.flameTestSalt)) state.flameTestTested.push(state.flameTestSalt); state.progress = state.flameTestTested.length / flameTestSalts.length; state.complete = state.flameTestTested.length === flameTestSalts.length; state.tab = 'graph'; state.toast = `${salt.salt} gives a ${salt.flame} flame. Its simplified absorption spectrum is now highlighted.` } } if (!skipDraw) draw(); return }
   if (id === 'displacement' && state.displacementStage === 1 && state.running) { state.displacementTimer = Math.min(displacementDuration, state.displacementTimer + dt); state.time = state.displacementTimer; state.progress = Math.min(1, state.displacementTimer / displacementDuration); state.temp = 25 + 1.8 * Math.sin(state.progress * Math.PI); state.toast = state.displacementTimer < 1.25 ? 'The cleaned metal strips are lowering into the four salt solutions.' : state.displacementTimer < 3.2 ? 'Copper is depositing on magnesium, zinc and iron; silver crystals are growing on copper.' : 'Compare the different coating textures and the changing solution colours in each test tube.'; if (state.displacementTimer >= displacementDuration) { state.displacementTimer = displacementDuration; state.progress = 1; state.temp = 25; state.running = false; state.complete = true; state.displacementStage = 2; state.toast = 'All four displacement reactions are complete. Record the observations and deduce the reactivity order.' } if (!skipDraw) draw(); return }
   if (id === 'alkali' && state.running) {
@@ -5675,7 +5744,7 @@ document.addEventListener('visibilitychange', () => {
     draw();
   }
 });
-window.advanceTime = ms => { for (let t = 0; t < ms; t += 16.67)update(1 / 60, true); draw() };
+window.advanceTime = ms => { lab3d.flushPendingSwitch(); for (let t = 0; t < ms; t += 16.67)update(1 / 60, true); draw() };
 window.__lab = { state, practicals, assessment, draw, getRegions: () => regions, getScale: () => UI_SCALE };
 window.render_game_to_text = () => {
   const p = practicals[state.selected], id = p.id, free = id === 'free', chrom = id === 'chrom', spec = free || ['mass', 'displacement', 'starchleaf', 'quadrats', 'shoretransect', 'ripple', 'convection', 'conduction', 'thermal', 'fieldlines'].includes(id) ? null : currentGraphSpec(), freeBurnerLit = state.workspace.some(it => it.type === 'bunsen' && it.lit), snapTargets = free ? state.workspace.filter(it => it.type === 'tripod').map(it => { const point = tripodGauzeScreenPoint(it); return { uid: it.uid, x: Math.round(point?.x || it.x), y: Math.round(point?.y || it.y) } }) : [];
