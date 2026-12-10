@@ -135,7 +135,7 @@ export class LabRenderer3D {
       this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0xeaf1f2); this.scene.fog = new THREE.Fog(0xeaf1f2, 13, 24);
       this.camera = new THREE.PerspectiveCamera(36, 1, .1, 50); this.camera.position.set(0, 4.65, 8.55); this.camera.lookAt(0, 1.05, 0);
       this.root = new THREE.Group(); this.scene.add(this.root); this.buildRoom(); this.available = true;
-      canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); this.contextLost = true; this.sceneCompiling = false; this.sceneCompileGeneration++; this.pendingCanvasReveal = true; canvas.style.visibility = 'hidden' });
+      canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); this.contextLost = true; this.sceneCompiling = false; this.sceneCompileGeneration++; this.pendingCanvasReveal = true; canvas.style.visibility = 'hidden'; canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw')) });
       canvas.addEventListener('webglcontextrestored', () => {
         this.contextLost = false; this.signature = ''; this.sceneNeedsCompile = true; this.sceneWarmupFrames = 5; this.pendingCanvasReveal = true; canvas.style.visibility = 'hidden'; this.renderer.setClearColor(0xeaf1f2, 1);
         canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw'))
@@ -5369,7 +5369,7 @@ export class LabRenderer3D {
       lead.visible = visible;
     }
     this.renderer.render(this.scene, this.camera);
-    if (this.pendingCanvasReveal && !this.sceneCompiling) { this.pendingCanvasReveal = false; this.canvas.style.visibility = 'visible' }
+    if (this.pendingCanvasReveal && !this.sceneCompiling) { this.pendingCanvasReveal = false; this.canvas.style.visibility = 'visible'; this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw')) }
     if (this.sceneWarmupFrames > 0) {
       this.sceneWarmupFrames--;
       if (this.sceneWarmupFrames > 0) this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw'));

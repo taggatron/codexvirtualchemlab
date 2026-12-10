@@ -19,6 +19,16 @@ canvas{display:block;touch-action:none;cursor:default;-webkit-user-select:none;u
 .orientation-card p{margin:0 auto;color:#c5d7dd;font-size:14px;line-height:1.5;max-width:300px}
 .orientation-hint{display:inline-flex;align-items:center;gap:8px;margin-top:21px;padding:9px 14px;border-radius:999px;background:rgba(113,213,200,.12);color:#8ce3d8;font-size:12px;font-weight:750}
 .orientation-hint span{font-size:18px;line-height:1}
-@media (prefers-reduced-motion:no-preference){.phone-shape{animation:rotate-phone 1.8s ease-in-out infinite alternate}.rotate-arrow{animation:pulse-arrow 1.8s ease-in-out infinite alternate}}
+.boot-loader{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(180deg,#f1f5f6 0%,#e6eef0 100%);color:#17313e}
+.portrait-locked .boot-loader{display:none}
+.boot-loader-card{width:min(100%,340px);padding:22px 24px 20px;border:1px solid #d0dde1;border-radius:14px;background:rgba(255,255,255,.95);box-shadow:0 12px 32px rgba(16,42,58,.08)}
+.boot-loader-brand{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:10px;font-weight:800;letter-spacing:.06em;color:#657881}
+.boot-loader-dot{width:8px;height:8px;border-radius:50%;background:#087f75;flex:0 0 auto}
+.boot-loader-title{font-size:14px;font-weight:750;color:#17313e;margin:0 0 12px}
+.boot-loader-track{position:relative;height:8px;border-radius:999px;background:#dce7ea;overflow:hidden}
+.boot-loader-bar{position:absolute;inset:0 auto 0 0;width:44%;border-radius:999px;background:linear-gradient(90deg,#087f75 0%,#4fc3b5 100%)}
+.boot-loader-sub{margin:10px 0 0;font-size:11px;font-weight:600;color:#657881}
+@media (prefers-reduced-motion:no-preference){.phone-shape{animation:rotate-phone 1.8s ease-in-out infinite alternate}.rotate-arrow{animation:pulse-arrow 1.8s ease-in-out infinite alternate}.boot-loader-bar{animation:boot-progress 1.25s ease-in-out infinite}}
+@keyframes boot-progress{0%{transform:translateX(-70%)}50%{transform:translateX(85%)}100%{transform:translateX(240%)}}
 @keyframes rotate-phone{from{transform:rotate(18deg)}to{transform:rotate(72deg)}}
 @keyframes pulse-arrow{from{opacity:.65;transform:scale(.94)}to{opacity:1;transform:scale(1.04)}}
