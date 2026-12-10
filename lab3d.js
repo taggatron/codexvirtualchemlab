@@ -4335,10 +4335,10 @@ export class LabRenderer3D {
         const budget = new Promise(resolve => setTimeout(resolve, 120));
         Promise.race([compile, budget]).then(() => {
           if (compileGeneration !== this.sceneCompileGeneration || this.contextLost) return;
-          this.sceneCompiling = false; this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw'))
+          this.sceneCompiling = false; this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw', { detail: { immediate: true } }))
         }, () => {
           if (compileGeneration !== this.sceneCompileGeneration || this.contextLost) return;
-          this.sceneCompiling = false; this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw'))
+          this.sceneCompiling = false; this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw', { detail: { immediate: true } }))
         });
         return;
       } else { this.renderer.compile(this.scene, this.camera); this.sceneNeedsCompile = false }

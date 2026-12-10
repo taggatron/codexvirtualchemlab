@@ -26,7 +26,7 @@ class DeferredLabRenderer {
     if (this.loading) return this.loading;
     this.failed = false;
     this.loadStartTime = performance.now();
-    this.loading = import(`./lab3d.js?v=20261210-3`).then(({ LabRenderer3D }) => {
+    this.loading = import(`./lab3d.js?v=20261210-4`).then(({ LabRenderer3D }) => {
       const renderer = new LabRenderer3D(this.canvas);
       renderer.signature = this.pendingSignature;
       this.impl = renderer;
@@ -138,7 +138,12 @@ function dismissBootLoader() {
   document.getElementById('boot-loader')?.remove();
 }
 let redrawRaf = 0;
-webglCanvas.addEventListener('lab3dneedsredraw', () => {
+webglCanvas.addEventListener('lab3dneedsredraw', event => {
+  if (event?.detail?.immediate) {
+    if (redrawRaf) { cancelAnimationFrame(redrawRaf); redrawRaf = 0; }
+    draw();
+    return;
+  }
   if (redrawRaf) return;
   redrawRaf = requestAnimationFrame(() => { redrawRaf = 0; draw(); });
 });
