@@ -10,44 +10,47 @@ let motorExperience = null;
 let courseExperience = null;
 const canvas = document.getElementById('lab'), visibleCtx = canvas.getContext('2d'), buffer = document.createElement('canvas'), webglCanvas = document.getElementById('webgl');
 
-// Keep the catalogue and 2D interface interactive while the considerably larger
-// Three.js renderer downloads and initialises. This facade preserves the renderer
-// contract while WebGL warms in the background.
+// Load the Three.js 3D laboratory renderer immediately while keeping the UI chrome
+// responsive and displaying a dedicated loading indicator until the first 3D frame
+// is compiled and ready to reveal.
 class DeferredLabRenderer {
   constructor(target) {
-    this.canvas = target; this.impl = null; this.loading = null; this.idleHandle = 0; this.preloadTimer = 0;
+    this.canvas = target; this.impl = null; this.loading = null; this.failed = false;
+    this.loadStartTime = 0; this.compileStartTime = 0;
     this.resizeArgs = null; this.lastRenderArgs = null; this.pendingSignature = '';
     target.style.visibility = 'hidden';
   }
   ensureLoaded() {
     if (this.impl) return Promise.resolve(this.impl);
     if (this.loading) return this.loading;
-    if (this.preloadTimer) clearTimeout(this.preloadTimer);
-    if (this.idleHandle && 'cancelIdleCallback' in window) cancelIdleCallback(this.idleHandle);
-    this.preloadTimer = 0; this.idleHandle = 0;
-    this.loading = import(`./lab3d.js?v=20261209-2`).then(({ LabRenderer3D }) => {
+    this.failed = false;
+    this.loadStartTime = performance.now();
+    this.loading = import(`./lab3d.js?v=20261210-2`).then(({ LabRenderer3D }) => {
       const renderer = new LabRenderer3D(this.canvas);
       renderer.signature = this.pendingSignature;
       this.impl = renderer;
-      if (this.resizeArgs) renderer.resize(...this.resizeArgs);
-      if (this.lastRenderArgs) renderer.render(...this.lastRenderArgs);
+      if (!renderer.available) {
+        this.failed = true;
+        this.canvas.style.visibility = 'hidden';
+      } else {
+        this.compileStartTime = performance.now();
+        if (this.resizeArgs) renderer.resize(...this.resizeArgs);
+        if (this.lastRenderArgs) renderer.render(...this.lastRenderArgs);
+      }
       this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw'));
       return renderer;
     }).catch(error => {
-      console.warn('The 3D practical renderer could not be loaded; retaining the 2D interface.', error);
+      this.failed = true;
+      this.canvas.style.visibility = 'hidden';
+      console.warn('The 3D practical renderer could not be loaded.', error);
+      this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw'));
       return null;
     });
     return this.loading;
   }
   preload() {
-    if (this.impl || this.loading || this.idleHandle || this.preloadTimer) return;
-    // Leave a clear paint opportunity before starting WebGL and shader work.
-    // The first pointer interaction bypasses this delay via ensureLoaded().
-    this.preloadTimer = setTimeout(() => {
-      this.preloadTimer = 0;
-      if ('requestIdleCallback' in window) this.idleHandle = requestIdleCallback(() => this.ensureLoaded(), { timeout: 1000 });
-      else this.ensureLoaded();
-    }, 250);
+    if (this.impl || this.loading || this.failed) return;
+    this.ensureLoaded();
   }
   resize(...args) { this.resizeArgs = args; this.impl?.resize(...args) }
   render(...args) { this.lastRenderArgs = args; if (this.impl) this.impl.render(...args); else this.preload() }
@@ -56,7 +59,23 @@ class DeferredLabRenderer {
   advanceBunsenLoad(...args) { return this.impl?.advanceBunsenLoad(...args) || false }
   bunsenLoadState() { return this.impl?.bunsenLoadState() || null }
   get available() { return !!this.impl?.available }
-  get info() { return this.impl?.info || { enabled: false, renderer: this.loading ? 'WebGL / Three.js loading' : 'deferred', objects: 0, context_lost: false, scene_compiling: !!this.loading, scene_warmup_frames: 0, canvas_visible: false } }
+  get unavailable() { return this.failed || (!!this.impl && !this.impl.available) }
+  get sceneVisible() { return !!(this.impl?.available && !this.impl.contextLost && !this.impl.sceneCompiling && !this.impl.pendingCanvasReveal) }
+  get isLoading() { return !this.sceneVisible && !this.unavailable }
+  get loadStatus() {
+    if (this.unavailable) return { progress: 0, label: '3D laboratory unavailable', detail: 'WebGL could not be initialised in this browser. Method, controls and results remain available.' };
+    if (this.impl?.contextLost) return { progress: .55, label: 'Restoring 3D laboratory…', detail: 'Rebuilding graphics context' };
+    if (this.sceneVisible) return { progress: 1, label: 'Ready', detail: '' };
+    const now = performance.now();
+    if (this.impl?.available) {
+      const elapsed = this.compileStartTime ? Math.max(0, now - this.compileStartTime) : 0;
+      return { progress: .74 + .22 * (1 - Math.exp(-elapsed / 380)), label: 'Preparing 3D laboratory…', detail: 'Compiling materials and apparatus' };
+    }
+    const elapsed = this.loadStartTime ? Math.max(0, now - this.loadStartTime) : 0;
+    return { progress: .12 + .58 * (1 - Math.exp(-elapsed / 850)), label: 'Loading 3D laboratory…', detail: 'Downloading interactive apparatus' };
+  }
+  get loadProgress() { return this.loadStatus.progress }
+  get info() { return this.impl?.info || { enabled: false, renderer: this.failed ? 'unavailable' : this.loading ? 'WebGL / Three.js loading' : 'deferred', objects: 0, context_lost: false, scene_compiling: !!this.loading && !this.failed, scene_warmup_frames: 0, canvas_visible: false } }
   get isTransitioning() { return !!this.impl?.isTransitioning }
   get bunsenTransitionActive() { return !!this.impl?.bunsenTransitionActive }
   get thermiteGlowFraction() { return this.impl?.thermiteGlowFraction || 0 }
@@ -69,6 +88,12 @@ class DeferredLabRenderer {
 }
 
 const lab3d = new DeferredLabRenderer(webglCanvas); let ctx = buffer.getContext('2d');
+let bootLoaderDismissed = false;
+function dismissBootLoader() {
+  if (bootLoaderDismissed) return;
+  bootLoaderDismissed = true;
+  document.getElementById('boot-loader')?.remove();
+}
 webglCanvas.addEventListener('lab3dneedsredraw', () => requestAnimationFrame(() => draw()));
 canvas.addEventListener('pointerdown', () => lab3d.ensureLoaded(), { capture: true, once: true, passive: true });
 const C = { navy: '#102a3a', ink: '#17313e', muted: '#657881', teal: '#087f75', cyan: '#4fc3b5', paper: '#f7f8f6', line: '#d8e0e2', orange: '#e48b35', red: '#b94b44', blue: '#3c78a8' };
@@ -1026,7 +1051,7 @@ function headerLayout() {
   const logical = (x, top, w, height) => ({ x: x * unit, y: top * unit, w: w * unit, h: height * unit });
   return { compact, dense, fontScale: unit, tabs: { ...logical(100, Math.max(1, y - 2), 140, h + 4), itemWidth: 44 * unit }, focus: logical(focusX, y, focusW, h), assessment: logical(assessmentX, y, assessmentW, h), picker: logical(pickerRight - pickerW, y, pickerW, h) };
 }
-function resize() {
+function resize(options = null) {
   D = Math.min(devicePixelRatio || 1, 2);
   VIEW_W = Math.max(1, innerWidth);
   VIEW_H = Math.max(1, innerHeight);
@@ -1041,13 +1066,13 @@ function resize() {
   buffer.height = Math.round(VIEW_H * D);
   ctx.setTransform(D * UI_SCALE, 0, 0, D * UI_SCALE, 0, 0);
   document.body.classList.toggle('portrait-locked', portraitPromptVisible);
-  webglCanvas.style.visibility = portraitPromptVisible ? 'hidden' : 'visible';
+  webglCanvas.style.visibility = (!portraitPromptVisible && lab3d.sceneVisible) ? 'visible' : 'hidden';
   if (portraitPromptVisible) lab3d.resize(0, 0, 1, 1, 1);
   else {
     const R = Math.max(260, Math.min(330, W * .23));
     lab3d.resize(270, 205, Math.max(1, W - 270 - R), Math.max(180, H - 333), UI_SCALE);
   }
-  draw()
+  if (!options?.skipDraw) draw();
 }
 addEventListener('resize', resize);
 addEventListener('orientationchange', resize);
@@ -1170,27 +1195,6 @@ function progressButton(label, x, y, w, h, progress = 0, active = false) {
 function timedRatio(timer, duration, active = true) {
   return active && duration > 0 ? Math.max(0, Math.min(1, timer / duration)) : 0;
 }
-function flaskPath() { ctx.beginPath(); ctx.moveTo(-14, -76); ctx.lineTo(-14, -43); ctx.lineTo(-48, 20); ctx.quadraticCurveTo(-57, 42, -32, 48); ctx.quadraticCurveTo(0, 54, 32, 48); ctx.quadraticCurveTo(57, 42, 48, 20); ctx.lineTo(14, -43); ctx.lineTo(14, -76) }
-function drawFlask(x, y, scale = 1, opt = {}) {
-  const angle = opt.angle || 0, liquid = opt.liquid ?? .55, color = opt.color || '79,195,181'; ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale, scale);
-  // grounding shadow
-  ctx.save(); ctx.rotate(-angle); ctx.fillStyle = 'rgba(14,36,46,.18)'; ctx.filter = 'blur(5px)'; ctx.beginPath(); ctx.ellipse(0, 50, 54, 9, 0, 0, 7); ctx.fill(); ctx.filter = 'none'; ctx.restore();
-  // liquid clipped to the vessel
-  ctx.save(); flaskPath(); ctx.clip(); const top = 48 - liquid * 78; const lg = ctx.createLinearGradient(0, top, 0, 48); lg.addColorStop(0, `rgba(${color},.34)`); lg.addColorStop(.18, `rgba(${color},.64)`); lg.addColorStop(1, `rgba(${color},.88)`); ctx.fillStyle = lg; ctx.fillRect(-58, top, 116, 100); ctx.fillStyle = `rgba(${color},.36)`; ctx.beginPath(); ctx.ellipse(0, top, 43, 5, 0, 0, 7); ctx.fill(); ctx.restore();
-  // glass body and rim
-  const glass = ctx.createLinearGradient(-52, 0, 52, 0); glass.addColorStop(0, 'rgba(194,222,230,.45)'); glass.addColorStop(.12, 'rgba(255,255,255,.09)'); glass.addColorStop(.55, 'rgba(255,255,255,.02)'); glass.addColorStop(.88, 'rgba(163,208,220,.28)'); glass.addColorStop(1, 'rgba(255,255,255,.72)'); flaskPath(); ctx.fillStyle = glass; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(84,125,139,.82)'; ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, -76, 14, 3.8, 0, 0, 7); ctx.fillStyle = 'rgba(223,242,246,.46)'; ctx.fill(); ctx.strokeStyle = 'rgba(75,112,124,.75)'; ctx.stroke();
-  // highlights and graduations
-  ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-8, -68); ctx.lineTo(-8, -43); ctx.quadraticCurveTo(-34, 5, -38, 24); ctx.stroke(); ctx.strokeStyle = 'rgba(76,111,122,.42)'; ctx.lineWidth = 1; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(24, 4 + i * 12); ctx.lineTo(34, 4 + i * 12); ctx.stroke() }
-  if (opt.bubbles) { for (let i = 0; i < 11; i++) { const bx = -32 + (i * 17) % 63, by = 39 - ((state.time * (9 + i % 3) * 6 + i * 13) % Math.max(25, liquid * 65)); ctx.strokeStyle = 'rgba(255,255,255,.72)'; ctx.beginPath(); ctx.arc(bx, by, 1.5 + i % 3 * .55, 0, 7); ctx.stroke() } }
-  ctx.restore()
-}
-function drawBeaker(x, y, w = 118, h = 100, opt = {}) { ctx.save(); ctx.fillStyle = 'rgba(19,39,49,.17)'; ctx.filter = 'blur(5px)'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h + 6, w * .55, 9, 0, 0, 7); ctx.fill(); ctx.filter = 'none'; const liq = opt.liquid ?? .45, top = y + h - (h - 12) * liq; ctx.beginPath(); ctx.roundRect(x, y, w, h, 7); ctx.clip(); let g = ctx.createLinearGradient(x, top, x, y + h); g.addColorStop(0, opt.color || 'rgba(55,156,213,.36)'); g.addColorStop(1, opt.deep || 'rgba(21,105,176,.68)'); ctx.fillStyle = g; ctx.fillRect(x, top, w, h); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(x + w / 2, top, w / 2 - 4, 5, 0, 0, 7); ctx.fill(); ctx.restore(); ctx.strokeStyle = 'rgba(73,111,123,.85)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + h - 5); ctx.quadraticCurveTo(x, y + h, x + 7, y + h); ctx.lineTo(x + w - 7, y + h); ctx.quadraticCurveTo(x + w, y + h, x + w, y + h - 5); ctx.lineTo(x + w, y); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.82)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 10, y + 8); ctx.lineTo(x + 10, y + h - 18); ctx.stroke(); ctx.strokeStyle = 'rgba(73,111,123,.42)'; ctx.lineWidth = 1; for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(x + w - 18, y + i * 18); ctx.lineTo(x + w - 5, y + i * 18); ctx.stroke() } }
-function drawBunsen(x, baseY, lit = true) { ctx.save(); ctx.fillStyle = 'rgba(22,38,45,.22)'; ctx.filter = 'blur(6px)'; ctx.beginPath(); ctx.ellipse(x, baseY + 5, 52, 9, 0, 0, 7); ctx.fill(); ctx.filter = 'none'; let blueBase = ctx.createLinearGradient(x - 34, 0, x + 34, 0); blueBase.addColorStop(0, '#0a325b'); blueBase.addColorStop(.3, '#125496'); blueBase.addColorStop(.7, '#0d4279'); blueBase.addColorStop(1, '#082545'); ctx.fillStyle = blueBase; ctx.beginPath(); ctx.roundRect(x - 34, baseY - 12, 68, 15, 7); ctx.fill(); ctx.strokeStyle = '#071f38'; ctx.stroke(); let metal = ctx.createLinearGradient(x - 14, 0, x + 14, 0); metal.addColorStop(0, '#788991'); metal.addColorStop(.2, '#f0f5f7'); metal.addColorStop(.55, '#a4b3b8'); metal.addColorStop(.83, '#ffffff'); metal.addColorStop(1, '#6c7a80'); ctx.fillStyle = metal; ctx.beginPath(); ctx.roundRect(x - 8, baseY - 66, 16, 57, 3); ctx.fill(); ctx.strokeStyle = '#526066'; ctx.stroke(); ctx.fillStyle = '#26383e'; ctx.beginPath(); ctx.ellipse(x, baseY - 65, 7, 3, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x + 6, baseY - 4); ctx.quadraticCurveTo(x + 35, baseY - 2, x + 64, baseY + 18); ctx.stroke(); if (lit) { const flick = Math.sin(state.flamePhase * 1.2) * 0.5; let aura = ctx.createRadialGradient(x, baseY - 102, 5, x, baseY - 95, 54); aura.addColorStop(0, 'rgba(38,155,255,.28)'); aura.addColorStop(1, 'rgba(35,130,255,0)'); ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(x, baseY - 95, 55, 0, 7); ctx.fill(); let fg = ctx.createLinearGradient(x, baseY - 66, x, baseY - 145); fg.addColorStop(0, 'rgba(13,75,235,.98)'); fg.addColorStop(.34, 'rgba(26,151,255,.96)'); fg.addColorStop(.74, 'rgba(100,214,255,.82)'); fg.addColorStop(1, 'rgba(196,244,255,.12)'); ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(x - 9, baseY - 66); ctx.bezierCurveTo(x - 14, baseY - 91, x - 6 + flick, baseY - 122, x + flick, baseY - 148); ctx.bezierCurveTo(x + 9, baseY - 120, x + 14, baseY - 93, x + 9, baseY - 66); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(8,49,189,.92)'; ctx.beginPath(); ctx.moveTo(x - 5, baseY - 67); ctx.quadraticCurveTo(x - 6, baseY - 86, x, baseY - 111 - flick * .35); ctx.quadraticCurveTo(x + 6, baseY - 86, x + 5, baseY - 67); ctx.fill(); ctx.fillStyle = 'rgba(216,250,255,.92)'; ctx.beginPath(); ctx.moveTo(x - 2.5, baseY - 70); ctx.quadraticCurveTo(x - 3, baseY - 83, x, baseY - 92); ctx.quadraticCurveTo(x + 3, baseY - 83, x + 2.5, baseY - 70); ctx.fill() } ctx.restore() }
-function drawThermometer(x, y) { ctx.save(); ctx.strokeStyle = '#a6b6ba'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y - 100); ctx.lineTo(x, y + 6); ctx.stroke(); ctx.strokeStyle = '#c1443e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y - 80); ctx.lineTo(x, y + 8); ctx.stroke(); ctx.fillStyle = '#c1443e'; ctx.beginPath(); ctx.arc(x, y + 9, 8, 0, 7); ctx.fill(); ctx.strokeStyle = '#71858b'; ctx.lineWidth = 1; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(x + 5, y - 71 + i * 16); ctx.lineTo(x + 12, y - 71 + i * 16); ctx.stroke() } ctx.restore() }
-function drawTestTube(x, y, scale = 1, opt = {}) { ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.fillStyle = 'rgba(37,66,78,.16)'; ctx.filter = 'blur(4px)'; ctx.beginPath(); ctx.ellipse(0, 50, 18, 6, 0, 0, 7); ctx.fill(); ctx.filter = 'none'; ctx.save(); ctx.beginPath(); ctx.moveTo(-13, -62); ctx.lineTo(-13, 33); ctx.quadraticCurveTo(-13, 52, 0, 53); ctx.quadraticCurveTo(13, 52, 13, 33); ctx.lineTo(13, -62); ctx.closePath(); ctx.clip(); let g = ctx.createLinearGradient(0, 12, 0, 52); g.addColorStop(0, opt.cloudy ? 'rgba(245,245,232,.72)' : 'rgba(83,187,213,.25)'); g.addColorStop(1, opt.cloudy ? 'rgba(224,225,207,.9)' : 'rgba(39,139,182,.58)'); ctx.fillStyle = g; ctx.fillRect(-14, 12, 28, 45); ctx.restore(); ctx.strokeStyle = 'rgba(77,116,128,.85)'; ctx.lineWidth = 2.3; ctx.beginPath(); ctx.moveTo(-13, -62); ctx.lineTo(-13, 33); ctx.quadraticCurveTo(-13, 52, 0, 53); ctx.quadraticCurveTo(13, 52, 13, 33); ctx.lineTo(13, -62); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, -62, 13, 3.5, 0, 0, 7); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.beginPath(); ctx.moveTo(-7, -50); ctx.lineTo(-7, 30); ctx.stroke(); ctx.restore() }
-function drawTripod(x, baseY, scale = 1) { ctx.save(); ctx.translate(x, baseY); ctx.scale(scale, scale); ctx.strokeStyle = '#596a70'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-44, -82); ctx.lineTo(-60, 0); ctx.moveTo(44, -82); ctx.lineTo(60, 0); ctx.moveTo(0, -82); ctx.lineTo(0, 0); ctx.stroke(); ctx.fillStyle = '#738489'; ctx.fillRect(-52, -89, 104, 9); ctx.strokeStyle = '#d2d8d9'; ctx.lineWidth = 1; for (let i = -45; i <= 45; i += 10) { ctx.beginPath(); ctx.moveTo(i, -89); ctx.lineTo(i, -80); ctx.stroke() } ctx.restore() }
-function drawBalance(x, y, scale = 1, opt = {}) { ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.fillStyle = 'rgba(20,40,48,.2)'; ctx.filter = 'blur(5px)'; ctx.beginPath(); ctx.ellipse(0, 38, 64, 9, 0, 0, 7); ctx.fill(); ctx.filter = 'none'; let g = ctx.createLinearGradient(0, -34, 0, 40); g.addColorStop(0, '#6d7d84'); g.addColorStop(.5, '#35474f'); g.addColorStop(1, '#20333c'); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(-65, -32, 130, 72, 12); ctx.fill(); ctx.strokeStyle = '#152b34'; ctx.stroke(); ctx.fillStyle = '#0c252d'; ctx.beginPath(); ctx.roundRect(-47, -19, 94, 28, 5); ctx.fill(); text(`${(opt.mass || 0).toFixed(2)} g`, 0, -5, 17, '#63e4ce', 750, 'center'); let tray = ctx.createRadialGradient(0, 18, 2, 0, 18, 38); tray.addColorStop(0, '#f5f7f7'); tray.addColorStop(1, '#87979c'); ctx.fillStyle = tray; ctx.beginPath(); ctx.ellipse(0, 22, 39, 10, 0, 0, 7); ctx.fill(); ctx.restore() }
-function drawMeter(x, y, reading = null) { ctx.save(); ctx.translate(x, y); ctx.rotate(-.08); const body = ctx.createLinearGradient(-18, 0, 18, 0); body.addColorStop(0, '#8e1722'); body.addColorStop(.3, '#e3474f'); body.addColorStop(.62, '#c82332'); body.addColorStop(1, '#74111b'); ctx.fillStyle = body; ctx.strokeStyle = '#6f1019'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-4, 58); ctx.quadraticCurveTo(-7, 48, -8, 25); ctx.lineTo(-12, -25); ctx.quadraticCurveTo(-22, -35, -23, -52); ctx.lineTo(-23, -98); ctx.quadraticCurveTo(-22, -113, -10, -119); ctx.quadraticCurveTo(0, -125, 10, -119); ctx.quadraticCurveTo(22, -113, 23, -98); ctx.lineTo(23, -52); ctx.quadraticCurveTo(22, -35, 12, -25); ctx.lineTo(8, 25); ctx.quadraticCurveTo(7, 48, 4, 58); ctx.quadraticCurveTo(0, 68, -4, 58); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.roundRect(-16, -109, 5, 71, 3); ctx.fill(); rr(-18, -91, 36, 24, 4, '#121d22', '#ff7e80'); text(reading == null ? '– –' : reading.toFixed(2), 0, -79, reading == null ? 10 : 11, '#f4fff9', 800, 'center'); text('pH', 0, -101, 6.5, '#ffd7d8', 800, 'center'); ctx.fillStyle = '#343c3f'; ctx.beginPath(); ctx.ellipse(0, 58, 4.2, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore() }
 function tripodGauzeScreenPoint(tripod) { if (!tripod) return null; const world = lab3d.posFromScreen(tripod.x, tripod.y); return world ? lab3d.projectToScreen(world.x, 2.1, world.z) : { x: tripod.x, y: tripod.y - 84 } }
 function isHeatVessel(it) { return it?.type === 'beaker' || it?.type === 'flask' }
 function isPhVessel(it) { return it?.type === 'beaker' || it?.type === 'tube' }
@@ -1198,8 +1202,6 @@ function workspaceScreenAnchor(it) { if (it?.type === 'phmeter' && it.attachedTo
 function nearestTripodForBeaker(it, maxDistance = 110) { if (!isHeatVessel(it)) return null; const anchor = { x: it.x, y: it.y }; return state.workspace.filter(a => a.type === 'tripod').map(tripod => ({ tripod, point: tripodGauzeScreenPoint(tripod) })).filter(a => a.point).map(a => ({ ...a, d: Math.hypot(anchor.x - a.point.x, anchor.y - a.point.y) })).filter(a => a.d <= maxDistance).sort((a, b) => a.d - b.d)[0] || null }
 function snapBeakerToTripod(beaker, tripod) { beaker.snappedTo = tripod.uid; beaker.x = tripod.x; beaker.y = tripod.y; state.toast = `${beaker.type === 'flask' ? 'Flask' : 'Beaker'} placed securely on the tripod and gauze.` }
 function workspaceHitRegions(it) { const anchor = workspaceScreenAnchor(it); if (it.type === 'bunsen') { const top = it.lit ? it.y - 210 : it.y - 135; hit('workspace-item', it.x - 74, top, 148, it.y + 48 - top, it.uid); hit('workspace-item', it.x + 42, it.y - 102, 178, 136, it.uid) } else if (it.type === 'phmeter' && it.attachedTo) hit('workspace-item', anchor.x - 48, anchor.y - 220, 96, 174, it.uid); else if (isHeatVessel(it) && it.snappedTo) hit('workspace-item', anchor.x - 78, anchor.y - 126, 156, 142, it.uid); else hit('workspace-item', it.x - 66, it.y - 94, 132, 154, it.uid) }
-function drawWorkspaceItem(it, ghost = false) { if (!lab3d.available || ghost) { ctx.save(); if (ghost) ctx.globalAlpha = .58; const anchor = workspaceScreenAnchor(it); switch (it.type) { case 'flask': drawFlask(it.x, it.y, .88, { color: '106,191,211', liquid: .32 }); break; case 'beaker': drawBeaker(it.x - 48, it.y - 66, 96, 78, { liquid: .35 }); break; case 'tube': drawTestTube(it.x, it.y - 8, .84); break; case 'bunsen': drawBunsen(it.x, it.y + 51, it.lit); break; case 'tripod': drawTripod(it.x, it.y + 41, .82); break; case 'balance': drawBalance(it.x, it.y, .76, { mass: it.mass || 0 }); break; case 'thermometer': drawThermometer(it.x, it.y + 32); break; case 'phmeter': drawMeter(anchor.x, anchor.y - 66, phMeterReading(it)); break }ctx.restore() } if (!ghost) workspaceHitRegions(it) }
-function drawWorkspace(x, w, benchY) { if (!state.workspace.length && !lab3d.available) { ctx.strokeStyle = 'rgba(74,130,137,.38)'; ctx.lineWidth = 2; ctx.setLineDash([7, 7]); rr(x + w * .18, benchY - 235, w * .64, 145, 18, null, 'rgba(74,130,137,.38)'); ctx.setLineDash([]); text('YOUR BENCH IS READY', x + w / 2, benchY - 174, 14, C.teal, 800, 'center'); text('Click an item in the equipment library', x + w / 2, benchY - 146, 13, C.muted, 600, 'center'); text('or drag it anywhere into this area', x + w / 2, benchY - 124, 11, C.muted, 500, 'center') } state.workspace.forEach(it => drawWorkspaceItem(it)); if (state.drag?.kind === 'palette') drawWorkspaceItem({ type: state.drag.type, x: state.drag.x, y: state.drag.y }, true); if (state.drag?.kind === 'workspace') { const it = state.workspace.find(a => a.uid === state.drag.uid); if (it) drawWorkspaceItem({ ...it, x: state.drag.x - state.drag.dx, y: state.drag.y - state.drag.dy }, true) } }
 function registerWebGLInteractions(id, cx, cy) { const fallback = { target: { x: cx + 72, y: cy - 1 }, source: { x: cx - 155, y: cy - 1 } }; if (id === 'free') { const priority = { tripod: 0, bunsen: 1, beaker: 3, tube: 3, phmeter: 4 };[...state.workspace].sort((a, b) => (priority[a.type] ?? 2) - (priority[b.type] ?? 2)).forEach(workspaceHitRegions); state.layout = fallback; return } if (id === 'rates' || id === 'temp') { const sourceGround = lab3d.projectToScreen(-2.1, 0, .1), receiver = id === 'rates' ? ratesReceiverWorld() : { x: 1.25, y: 0, z: .05 }, targetGround = lab3d.projectToScreen(receiver.x, receiver.y, receiver.z); state.layout = { source: sourceGround ? { x: sourceGround.x, y: sourceGround.y - 62 } : fallback.source, target: targetGround ? { x: targetGround.x, y: targetGround.y - 62 } : fallback.target }; if (!state.pour && (id === 'temp' || state.ratesStage === 2)) hit('reagent', state.layout.source.x - 72, state.layout.source.y - 96, 144, 174, 'HCl(aq)') } else if (id === 'mass' && state.massStage === 2 && state.massLidOn) { const lid = lab3d.projectToScreen(1.3, 2.58, .05); if (lid) { hit('crucible-lid', lid.x - 62, lid.y - 38, 124, 76); state.layout = { ...fallback, lid } } else state.layout = fallback } else state.layout = fallback }
 function header() {
   if (state.focusMode) return;
@@ -1571,9 +1573,7 @@ function main() {
   if (!state.focusMode) {
     ctx.fillStyle = '#fff'; ctx.fillRect(x, 64, w, H - 64); wrappedText(p.title.toUpperCase(), x + 28, 91, w - 56, 11, p.color || C.teal, 800, 13, 1); if (wrappedObjective) wrappedText(p.objective, x + 28, 113, Math.min(w - 56, 700), 17, C.ink, 650, 21, 2); else text(p.objective, x + 28, 119, 17, C.ink, 650); if (free) { if (state.reaction) drawFreeReactionCard(x, w); else { rr(x + 26, 143, w - 52, 54, 8, '#f1eefb'); text('QUICK START', x + 40, 158, 9, C.muted, 800); wrappedText(p.eq, x + 40, 174, w - 80, 13, C.ink, 600, 15, 2) } } else { rr(x + 26, equationY, w - 52, 72, 8, '#f2f6f5'); text('SYMBOL EQUATION', x + 40, equationY + 17, 8.5, C.muted, 800); wrappedText(p.eq, x + 145, equationY + 12, w - 190, 12, C.ink, 650, 12, 2); text('WORD EQUATION', x + 40, equationY + 47, 8.5, C.muted, 800); wrappedText(p.word, x + 145, equationY + 47, w - 190, 10.2, C.ink, 600, 12, 2) }
   }
-  const benchY = H - 128, arenaTop = state.focusMode ? 0 : (free ? 205 : wrappedObjective ? 229 : 221); let wall = ctx.createLinearGradient(x, arenaTop, x, benchY); wall.addColorStop(0, '#f9fbfb'); wall.addColorStop(1, '#e9efef'); ctx.fillStyle = wall; ctx.fillRect(x, arenaTop, w, benchY - arenaTop);
-  // glazed laboratory tiles
-  ctx.strokeStyle = 'rgba(155,174,179,.24)'; ctx.lineWidth = 1; for (let gx = x; gx < x + w; gx += 42) { ctx.beginPath(); ctx.moveTo(gx, arenaTop); ctx.lineTo(gx, benchY); ctx.stroke() } for (let gy = arenaTop; gy < benchY; gy += 42) { ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke() } const glow = ctx.createRadialGradient(x + w * .53, benchY - 115, 0, x + w * .53, benchY - 115, w * .45); glow.addColorStop(0, state.burner ? 'rgba(71,179,255,.15)' : 'rgba(255,255,255,.62)'); glow.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = glow; ctx.fillRect(x, arenaTop, w, benchY - arenaTop);
+  const benchY = H - 128, arenaTop = state.focusMode ? 0 : (free ? 205 : wrappedObjective ? 229 : 221);
   // blue resin worktop edge over a dark enamel cabinet frontage
   const shoreScene = p.id === 'shoretransect', meadowScene = p.id === 'quadrats' || p.id === 'capture', immersiveOutdoor = shoreScene || meadowScene;
   let topg = ctx.createLinearGradient(x, benchY, x, benchY + 25); topg.addColorStop(0, meadowScene ? '#376c35' : '#789aaa'); topg.addColorStop(.18, meadowScene ? '#294f2c' : '#4f788b'); topg.addColorStop(1, meadowScene ? '#183923' : '#244f66'); ctx.fillStyle = topg; ctx.fillRect(x, benchY, w, 25);
@@ -1591,8 +1591,20 @@ function main() {
   }
   ctx.fillStyle = '#171d21'; ctx.fillRect(x, H - 5, w, 5); ctx.restore();
   const sceneBottom = immersiveOutdoor ? H : benchY;
-  if (lab3d.available) ctx.clearRect(x, arenaTop, w, sceneBottom - arenaTop);
-  const cx = x + w * .52, cy = benchY - 57; if (lab3d.available) { lab3d.resize(x, arenaTop, w, Math.max(180, sceneBottom - arenaTop), UI_SCALE); registerWebGLInteractions(p.id, cx, cy); ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillRect(x, arenaTop, w, sceneBottom - arenaTop); ctx.restore(); if (!free) drawChemicalTags(p.id); if (p.id === 'mass' && state.massStage === 2 && state.massLidOn && state.layout?.lid) { const lp = state.layout.lid; rr(lp.x - 76, lp.y - 64, 152, 27, 8, 'rgba(255,255,255,.96)', 'rgba(124,98,184,.6)'); text('CLICK LID TO REMOVE', lp.x, lp.y - 50, 9.5, '#6b52a6', 800, 'center') } if (p.id === 'hydrogen' && ((state.hydrogenStage === 4 && state.hydrogenTimer > .36) || state.hydrogenStage === 5)) { const active = state.hydrogenStage === 4, hp = lab3d.projectToScreen(.65, active ? 3.35 : 2.85, .02); if (hp) { rr(hp.x - 72, hp.y - 14, 144, 30, 9, active ? 'rgba(255,245,224,.97)' : 'rgba(232,247,241,.97)', active ? 'rgba(228,93,79,.72)' : 'rgba(8,127,117,.55)'); text(active ? 'SQUEAKY POP!' : 'HYDROGEN CONFIRMED', hp.x, hp.y + 1, 10, active ? '#c94b3f' : C.teal, 850, 'center') } } if (p.id === 'quadrats') drawQuadratViewControls(x, w, arenaTop); } else drawApparatus(p.id, cx, cy, w, benchY, x);
+  const cx = x + w * .52, cy = benchY - 57;
+  lab3d.resize(x, arenaTop, w, Math.max(180, sceneBottom - arenaTop), UI_SCALE);
+  if (lab3d.sceneVisible) {
+    ctx.clearRect(x, arenaTop, w, sceneBottom - arenaTop);
+    registerWebGLInteractions(p.id, cx, cy);
+    ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillRect(x, arenaTop, w, sceneBottom - arenaTop); ctx.restore();
+    if (!free) drawChemicalTags(p.id);
+    if (p.id === 'mass' && state.massStage === 2 && state.massLidOn && state.layout?.lid) { const lp = state.layout.lid; rr(lp.x - 76, lp.y - 64, 152, 27, 8, 'rgba(255,255,255,.96)', 'rgba(124,98,184,.6)'); text('CLICK LID TO REMOVE', lp.x, lp.y - 50, 9.5, '#6b52a6', 800, 'center') }
+    if (p.id === 'hydrogen' && ((state.hydrogenStage === 4 && state.hydrogenTimer > .36) || state.hydrogenStage === 5)) { const active = state.hydrogenStage === 4, hp = lab3d.projectToScreen(.65, active ? 3.35 : 2.85, .02); if (hp) { rr(hp.x - 72, hp.y - 14, 144, 30, 9, active ? 'rgba(255,245,224,.97)' : 'rgba(232,247,241,.97)', active ? 'rgba(228,93,79,.72)' : 'rgba(8,127,117,.55)'); text(active ? 'SQUEAKY POP!' : 'HYDROGEN CONFIRMED', hp.x, hp.y + 1, 10, active ? '#c94b3f' : C.teal, 850, 'center') } }
+    if (p.id === 'quadrats') drawQuadratViewControls(x, w, arenaTop);
+  } else {
+    state.layout = { target: { x: cx + 72, y: cy - 1 }, source: { x: cx - 155, y: cy - 1 } };
+    drawLabLoadingView(x, arenaTop, w, benchY - arenaTop, p);
+  }
   if (state.focusMode) drawFocusModeTopBar(p);
   if (shoreScene) rr(x + 8, benchY + 18, w - 16, 86, 12, 'rgba(5,31,45,.78)', 'rgba(116,221,226,.28)');
   else if (meadowScene) rr(x + 8, benchY + 18, w - 16, 86, 12, 'rgba(12,43,24,.8)', 'rgba(164,224,137,.3)');
@@ -2277,43 +2289,70 @@ function drawReactantSafetyModal() {
   text('CLOSE SAFETY INFO', closeX + closeW / 2, closeY + closeH / 2, 10.5, '#fff', 800, 'center');
   hit('close-reactant-safety-modal', closeX, closeY, closeW, closeH);
 }
-function drawApparatus(id, cx, cy, w, benchY, arenaX) {
-  state.layout = { target: { x: cx + 72, y: cy - 1 }, source: { x: cx - 155, y: cy - 1 } }; if (id === 'free') { drawWorkspace(arenaX, w, benchY) } else if (id === 'electro') { drawBeaker(cx - 73, cy - 78, 146, 108, { liquid: .55, color: 'rgba(41,159,180,.34)', deep: 'rgba(20,126,153,.68)' }); ctx.strokeStyle = '#2d373b'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(cx - 35, cy - 112); ctx.lineTo(cx - 35, cy + 13); ctx.moveTo(cx + 35, cy - 112); ctx.lineTo(cx + 35, cy + 13); ctx.stroke(); ctx.strokeStyle = '#d3e2e5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 33, cy - 108); ctx.lineTo(cx - 33, cy + 9); ctx.stroke(); rr(cx - 78, cy - 151, 156, 38, 8, '#253c46', '#172c35'); text(state.running ? '6.0 V   ● ON' : '0.0 V   ○ OFF', cx, cy - 132, 13, state.running ? '#68eeaa' : '#cbd5d8', 750, 'center'); if (state.running) { for (let i = 0; i < 14; i++) { ctx.strokeStyle = i % 2 ? 'rgba(205,245,250,.9)' : 'rgba(118,222,235,.75)'; ctx.beginPath(); ctx.arc(cx + (i % 2 ? 35 : -35) + (i % 3 - 1) * 4, cy + 7 - ((state.time * (18 + i) % 72)), 2 + i % 3, 0, 7); ctx.stroke() } } } else if (id === 'displacement') { ctx.strokeStyle = '#43545a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(cx - 188, cy + 35); ctx.lineTo(cx + 188, cy + 35); ctx.moveTo(cx - 188, cy - 45); ctx.lineTo(cx + 188, cy - 45); ctx.stroke(); ['Mg', 'Zn', 'Fe', 'Cu'].forEach((metal, i) => { const tx = cx - 150 + i * 100; drawTestTube(tx, cy - 8, .94); ctx.fillStyle = i === 3 ? '#b86c3d' : '#aab5b8'; ctx.fillRect(tx - 5, cy - 85 + (state.displacementStage ? 46 : 0), 10, 72); text(metal, tx, cy - 108, 10, C.ink, 800, 'center') }) } else if (id === 'chrom') { drawBeaker(cx - 82, cy - 100, 164, 130, { liquid: .12, color: 'rgba(180,220,230,.28)', deep: 'rgba(90,174,194,.4)' }); ctx.fillStyle = '#fffef3'; ctx.shadowColor = 'rgba(20,40,48,.18)'; ctx.shadowBlur = 4; ctx.fillRect(cx - 43, cy - 128, 86, 149); ctx.shadowBlur = 0; ctx.strokeStyle = '#89969a'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(cx - 43, cy - 55); ctx.lineTo(cx + 43, cy - 55); ctx.stroke(); ctx.setLineDash([]);['#e34b4b', '#3669d1', '#efc438'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(cx - 25 + i * 25, cy - 50 - (state.running ? state.progress * (38 + i * 15) : 0), 4, 8 + state.progress * 12, 0, 0, 7); ctx.fill() }) } else if (id === 'salts') { ctx.strokeStyle = '#69777b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(cx - 58, benchY - 4); ctx.lineTo(cx - 42, benchY - 123); ctx.moveTo(cx + 58, benchY - 4); ctx.lineTo(cx + 42, benchY - 123); ctx.stroke(); ctx.strokeStyle = '#39484d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 60, benchY - 122); ctx.lineTo(cx + 60, benchY - 122); ctx.stroke(); drawBunsen(cx, benchY - 3, state.burner); drawBeaker(cx - 62, benchY - 220, 124, 90, { liquid: .5, color: 'rgba(38,151,212,.38)', deep: 'rgba(24,108,185,.65)' }); if (state.burner) { for (let i = 0; i < 5; i++) { ctx.strokeStyle = `rgba(255,255,255,${.18 - i * .025})`; ctx.beginPath(); ctx.arc(cx, benchY - 222 - i * 10, 20 + i * 5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke() } } } else if (id === 'water') { drawBunsen(cx - 78, benchY - 4, state.burner); drawFlask(cx - 78, cy - 22, .82, { color: '80,161,195', liquid: .52, bubbles: state.burner }); ctx.strokeStyle = '#78919a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(cx - 68, cy - 82); ctx.quadraticCurveTo(cx - 5, cy - 138, cx + 58, cy - 55); ctx.lineTo(cx + 90, cy - 5); ctx.stroke(); drawBeaker(cx + 68, cy - 30, 60, 61, { liquid: state.running ? .48 : .14, color: 'rgba(150,218,232,.3)', deep: 'rgba(82,178,204,.45)' }) } else if (id === 'mass') { drawBalance(cx - 170, cy + 4, .72, { mass: state.running ? 4.18 : 4.01 }); drawTripod(cx + 70, benchY - 4, .9); drawBunsen(cx + 70, benchY - 3, state.burner); ctx.fillStyle = '#d7c7a9'; ctx.beginPath(); ctx.ellipse(cx + 70, benchY - 112, 38, 14, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#756c5c'; ctx.stroke(); text(state.running ? 'MgO: 4.18 g' : 'Mg: 4.01 g', cx - 170, cy - 68, 11, C.ink, 700, 'center') } else if (id === 'hydrogen') { drawFlask(cx - 90, cy, .92, { color: '190,220,225', liquid: .47, bubbles: state.running, label: 'Mg + HCl' }); ctx.strokeStyle = '#718990'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(cx - 80, cy - 75); ctx.quadraticCurveTo(cx - 15, cy - 130, cx + 55, cy - 70); ctx.lineTo(cx + 86, cy - 44); ctx.stroke(); drawTestTube(cx + 102, cy - 10, .9); if (state.running) { ctx.fillStyle = '#f16a42'; ctx.beginPath(); ctx.arc(cx + 135, cy - 93, 12 + Math.sin(state.flamePhase) * 4, 0, 7); ctx.fill(); text('POP!', cx + 135, cy - 118, 13, C.red, 800, 'center') } } else if (id === 'co2') { drawFlask(cx - 100, cy, .9, { color: '215,213,185', liquid: .5, bubbles: state.running, label: 'CaCO₃ + HCl' }); ctx.strokeStyle = '#718990'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(cx - 90, cy - 75); ctx.quadraticCurveTo(cx - 25, cy - 135, cx + 56, cy - 67); ctx.lineTo(cx + 92, cy - 43); ctx.stroke(); drawTestTube(cx + 108, cy - 8, .98, { cloudy: state.running }); if (state.running) text('MILKY', cx + 108, cy + 65, 11, C.teal, 800, 'center') } else if (id === 'nuclear') {
-    rr(cx + 40, cy - 80, 140, 90, 8, '#2a3b45', '#162329');
-    rr(cx + 50, cy - 70, 120, 45, 4, '#a3c4a8', '#89a88e');
-    text(Math.floor(state.nuclearCount).toString().padStart(4, '0'), cx + 110, cy - 47, 24, '#1b3320', 800, 'center');
-    text('COUNTS', cx + 110, cy - 20, 10, '#86a89c', 700, 'center');
-    ctx.fillStyle = '#657881'; ctx.beginPath(); ctx.roundRect(cx - 30, cy - 45, 70, 20, 4); ctx.fill();
-    ctx.fillStyle = '#17313e'; ctx.beginPath(); ctx.roundRect(cx - 30, cy - 40, 20, 10, 2); ctx.fill();
-    ctx.strokeStyle = '#102a3a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx + 40, cy - 35); ctx.quadraticCurveTo(cx + 40, cy - 10, cx + 50, cy - 10); ctx.stroke();
-    rr(cx - 160, cy - 35, 30, 40, 4, '#4a5b63', '#2a3b45');
-    if (state.nuclearSource > 0) {
-      const colors = ['transparent', '#e45d4f', '#308bc1', '#a0522d'];
-      ctx.fillStyle = colors[state.nuclearSource];
-      ctx.beginPath(); ctx.arc(cx - 145, cy - 15, 8, 0, Math.PI * 2); ctx.fill();
-    }
-    if (state.nuclearAnimProgress < 1 || state.nuclearAnimAbsorber > 0 || state.nuclearAbsorber > 0) {
-      const absColors = ['transparent', '#fcfaf2', '#d5dadd', '#4b575e'];
-      const currentAbs = state.nuclearAbsorber, prevAbs = state.nuclearAnimAbsorber;
-      const drawAbs = (type, yOff) => {
-        if (type === 0) return;
-        ctx.fillStyle = absColors[type];
-        ctx.fillRect(cx - 85, cy - 50 + yOff, 10, 70);
-        ctx.strokeStyle = '#102a3a'; ctx.lineWidth = 1; ctx.strokeRect(cx - 85, cy - 50 + yOff, 10, 70);
-      };
-      if (state.nuclearAnimProgress < 1) {
-        const q = state.nuclearAnimProgress, smooth = q * q * (3 - 2 * q);
-        if (prevAbs > 0) drawAbs(prevAbs, smooth * 120);
-        if (currentAbs > 0) drawAbs(currentAbs, -120 + smooth * 120);
-      } else {
-        drawAbs(currentAbs, 0);
-      }
-    }
+function drawLabLoadingView(x, y, w, h, p) {
+  if (w <= 0 || h <= 0) return;
+  const backdrop = ctx.createLinearGradient(x, y, x, y + h);
+  backdrop.addColorStop(0, '#f1f5f6');
+  backdrop.addColorStop(1, '#e6eef0');
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(x, y, w, h);
+
+  const status = lab3d.loadStatus;
+  const unavailable = lab3d.unavailable;
+  const cardW = Math.min(360, Math.max(220, w - 40));
+  const cardH = unavailable ? 116 : 112;
+  const cardX = x + (w - cardW) / 2;
+  const cardY = y + Math.max(14, (h - cardH) / 2);
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(16,42,58,.08)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 6;
+  rr(cardX, cardY, cardW, cardH, 14, 'rgba(255,255,255,.95)', '#d0dde1');
+  ctx.restore();
+
+  const innerX = cardX + 22;
+  const innerW = cardW - 44;
+  ctx.fillStyle = unavailable ? C.orange : (p?.color || C.teal);
+  ctx.beginPath();
+  ctx.arc(innerX + 4, cardY + 24, 4, 0, Math.PI * 2);
+  ctx.fill();
+  text((p?.title || 'PRACTICAL LAB').toUpperCase(), innerX + 15, cardY + 24, 8.8, C.muted, 800);
+
+  if (unavailable) {
+    text(status.label, innerX, cardY + 49, 13.5, C.ink, 750);
+    wrappedText(status.detail, innerX, cardY + 74, innerW, 10.5, C.muted, 550, 14.5, 3);
+    return;
   }
-  // WebGL loads reliably in practice, so no practical falls back to the
-  // legacy 2D acid-flask pour animation any more.
-  state.particles.forEach(pt => { ctx.globalAlpha = Math.max(0, pt.life); ctx.strokeStyle = pt.color || 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, 7); ctx.stroke(); ctx.globalAlpha = 1 });
-  if (state.complete) { rr(cx - 105, cy - 165, 210, 38, 8, '#e4f4ed', '#84c8aa'); text('✓  Practical result captured', cx, cy - 146, 13, '#277655', 700, 'center') }
+
+  const progress = Math.max(.06, Math.min(.98, status.progress));
+  text(status.label, innerX, cardY + 48, 13.5, C.ink, 750);
+  text(`${Math.round(progress * 100)}%`, cardX + cardW - 22, cardY + 48, 11.5, C.teal, 800, 'right');
+
+  const barY = cardY + 67;
+  const barH = 8;
+  rr(innerX, barY, innerW, barH, barH / 2, '#dce7ea');
+  const fillW = Math.max(16, innerW * progress);
+  const fillGrad = ctx.createLinearGradient(innerX, barY, innerX + innerW, barY);
+  fillGrad.addColorStop(0, C.teal);
+  fillGrad.addColorStop(1, C.cyan);
+  rr(innerX, barY, fillW, barH, barH / 2, fillGrad);
+
+  // Subtle animated shimmer across the active progress fill
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(innerX, barY, fillW, barH, barH / 2);
+  ctx.clip();
+  const sweep = ((performance.now() % 1350) / 1350) * (fillW + 70) - 35;
+  const shimmer = ctx.createLinearGradient(innerX + sweep - 26, barY, innerX + sweep + 26, barY);
+  shimmer.addColorStop(0, 'rgba(255,255,255,0)');
+  shimmer.addColorStop(.5, 'rgba(255,255,255,.42)');
+  shimmer.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = shimmer;
+  ctx.fillRect(innerX, barY, fillW, barH);
+  ctx.restore();
+
+  text(status.detail, innerX, cardY + 91, 10.2, C.muted, 600);
 }
 function drawFreeLibrary(x, R) { ctx.fillStyle = '#f4f6f5'; ctx.fillRect(x, 64, R, H - 64); button('EQUIPMENT', x + 15, 80, 125, 32, state.tab === 'equipment'); button('SHELF', x + 148, 80, 112, 32, state.tab === 'reactants'); text(state.tab === 'equipment' ? 'Click to add  •  Drag to place' : 'Drag onto a flask, beaker or test tube', x + 18, 125, 9.5, C.muted, 550); if (state.tab === 'equipment') { equipment.forEach((it, i) => { let yy = 143 + i * 55; rr(x + 15, yy, R - 30, 48, 9, '#fff', C.line); ctx.fillStyle = ['#5d7fd0', '#2c9ab0', '#55a27a', '#e58b3e', '#8063ba', '#397e9d', '#d85e57', '#cf3341'][i]; ctx.beginPath(); ctx.arc(x + 40, yy + 24, 16, 0, 7); ctx.fill(); text(it.icon, x + 40, yy + 24, it.icon === 'pH' ? 8 : 14, '#fff', 800, 'center'); text(it.name, x + 64, yy + 18, 12, C.ink, 750); text(it.sub, x + 64, yy + 34, 9.5, C.muted, 500); text('+', x + R - 34, yy + 24, 18, C.teal, 700, 'center'); hit('palette', x + 15, yy, R - 30, 48, it.id) }) } else { reactantShelf.forEach((it, i) => { let yy = 143 + i * 55; rr(x + 15, yy, R - 30, 48, 9, '#fff', C.line); ctx.fillStyle = `#${it.color.toString(16).padStart(6, '0')}`; ctx.beginPath(); ctx.arc(x + 40, yy + 24, 16, 0, 7); ctx.fill(); text(it.icon, x + 40, yy + 24, it.icon.length > 2 ? 7 : 10, it.color === 0x25282b ? '#fff' : C.ink, 800, 'center'); text(it.name, x + 64, yy + 17, 11.5, C.ink, 750); text(`${it.formula}  •  ${it.unit}`, x + 64, yy + 34, 9.2, C.muted, 550); text('↗', x + R - 34, yy + 24, 15, C.teal, 700, 'center'); hit('free-reactant', x + 15, yy, R - 30, 48, it.id) }) } rr(x + 15, H - 73, R - 30, 48, 9, '#e8efed'); text('TIP', x + 30, H - 57, 9, C.teal, 800); text(state.tab === 'equipment' ? 'Placed equipment stays draggable.' : 'Drop onto glassware to choose a dose.', x + 30, H - 40, 9.5, C.muted, 600) }
 function drawDosePanel() { const d = state.dose, r = reactantShelf.find(a => a.id === d.reactantId), item = state.workspace.find(a => a.uid === d.targetUid); if (!r || !item) return; const w = 390, h = 190, x = (W - w) / 2, y = (H - h) / 2; ctx.fillStyle = 'rgba(9,27,35,.28)'; ctx.fillRect(270, 205, W - 270 - Math.max(260, Math.min(330, W * .23)), H - 333); rr(x, y, w, h, 16, '#fff', '#a9bdc1'); text('CHOOSE DOSE', x + 24, y + 25, 10, C.teal, 800); text(`${r.name} → ${equipment.find(e => e.id === item.type)?.name}`, x + 24, y + 50, 15, C.ink, 750); text(`${d.amount.toFixed(r.step < 1 ? 1 : 0)} ${r.unit}`, x + w - 25, y + 50, 19, r.unit === 'g' ? C.orange : C.blue, 800, 'right'); const sx = x + 35, sy = y + 96, sw = w - 70; ctx.strokeStyle = '#d2dde0'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + sw, sy); ctx.stroke(); const ratio = d.amount / r.max; ctx.strokeStyle = C.teal; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + sw * ratio, sy); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.strokeStyle = C.teal; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx + sw * ratio, sy, 10, 0, 7); ctx.fill(); ctx.stroke(); ctx.lineCap = 'butt'; text(`${r.step} ${r.unit}`, sx, y + 121, 9, C.muted, 600); text(`${r.max} ${r.unit}`, sx + sw, y + 121, 9, C.muted, 600, 'right'); hit('dose-slider', sx - 10, sy - 16, sw + 20, 32, { x: sx, w: sw }); rr(x + 164, y + 142, 92, 32, 8, '#fff', C.line); text('CANCEL', x + 210, y + 158, 11, C.muted, 700, 'center'); hit('dose-cancel', x + 164, y + 142, 92, 32); rr(x + 266, y + 142, 99, 32, 8, C.teal, C.teal); text('ADD DOSE', x + 315, y + 158, 11, '#fff', 750, 'center'); hit('dose-add', x + 266, y + 142, 99, 32) }
@@ -3351,6 +3390,8 @@ function drawHookeFocusModal() {
 }
 function idDp(max) { return max < 10 ? 1 : 0 }
 function draw(skipWebGL = false) {
+  dismissBootLoader();
+  drawnThisTick = true;
   motorExperience?.sync();
   courseExperience?.syncViewport();
   assessmentExperience?.sync();
@@ -4485,6 +4526,20 @@ canvas.addEventListener('pointerdown', e => {
   else if (r.id === 'method-step') seekMethodStep(r.data?.index);
   else if (r.id === 'method-dropdown-body') return;
   else if (r.id === 'reagent' && !state.pour) { state.drag = { kind: 'HCl(aq)', x: point.x, y: point.y, startX: point.x, startY: point.y }; canvas.setPointerCapture?.(e.pointerId); state.toast = 'Move the flask close to the receiver, then release.'; draw() }
+  if ([
+    'button', 'subject-tab', 'practical', 'open-graph-modal', 'close-graph-modal',
+    'practical-evaluation', 'close-evaluation-modal', 'toggle-focus-mode',
+    'toggle-method-dropdown', 'method-step', 'guided-reactant-safety',
+    'close-reactant-safety-modal', 'toggle-quadrat-view', 'toggle-quadrat-grid',
+    'open-hooke-focus-modal', 'close-hooke-focus-modal'
+  ].includes(r.id)) {
+    const safeActionData = r.id === 'method-step'
+      ? { index: r.data?.index }
+      : r.id === 'guided-reactant-safety'
+        ? { name: r.data?.name, practicalId: r.data?.practicalId }
+        : (typeof r.data === 'string' || typeof r.data === 'number' || typeof r.data === 'boolean') ? r.data : null;
+    broadcastCvlSyncState(r.id, { remoteAction: { kind: r.id, data: safeActionData } });
+  }
 });
 canvas.addEventListener('pointerdown', e => { const r = regionAtPoint(pointerPosition(e)); if (r?.id === 'practical' && practicals[r.data]?.id === 'flame') { resetFlameTestPractical(); draw() } else if (r?.id === 'flame-spectrum' && practicals[state.selected].id === 'flame' && !state.running) { state.flameTestSalt = r.data; state.flameTestStage = 0; state.flameTestTimer = 0; state.tab = 'bench'; state.toast = `${flameTestSalts[r.data].salt} selected from the spectrum. Scoop it with the clean spatula.`; draw() } });
 canvas.addEventListener('pointerdown', e => { const r = regionAtPoint(pointerPosition(e)); if (r?.id === 'practical' && practicals[r.data]?.id === 'alkali') { resetAlkaliPractical(); draw() } });
@@ -4546,18 +4601,21 @@ document.addEventListener('keydown', e => {
       state.hookeFocusProgress = 0;
       e.preventDefault();
       draw();
+      broadcastCvlSyncState('escape_close_modals');
       return;
     }
     if (state.methodDropdown) {
       state.methodDropdown = false;
       e.preventDefault();
       draw();
+      broadcastCvlSyncState('escape_close_method');
       return;
     }
     if (state.focusMode) {
       state.focusMode = false;
       e.preventDefault();
       draw();
+      broadcastCvlSyncState('escape_exit_focus');
       return;
     }
   }
@@ -4577,7 +4635,7 @@ function update(dt, skipDraw = false) {
   const bunsenTransitionFrame = lab3d.advanceBunsenLoad(dt);
   if (free) { let hottest = 20; for (const it of state.workspace) { if (it.type !== 'beaker') continue; it.temperature ??= 20; it.heating = heated.has(it.uid); it.temperature = it.heating ? Math.min(100, it.temperature + dt * 6.5) : Math.max(20, it.temperature - dt * 1.35); hottest = Math.max(hottest, it.temperature) } state.temp = hottest; if (reactionAnimating) updateWorkspaceReaction(dt); else refreshWorkspacePh() }
   let animating = state.running || state.burner || state.coolingWater || state.electroWeighing || bunsenTransitionFrame || lab3d.isTransitioning || state.pour || state.drag || state.massTransfer || reactionAnimating || state.workspace.some(it => it.type === 'bunsen' && it.lit) || heatLinks.length || state.workspace.some(it => it.type === 'beaker' && (it.temperature || 20) > 20.05), activePour = !!state.pour;
-  if (state.pour) { state.pour.t += dt; if (id !== 'rates') state.time += dt; const receiverName = id === 'temp' ? 'NaOH(aq)' : 'sodium thiosulfate', raw = Math.max(0, Math.min(1, (state.pour.t - 1.1) / 1.25)), transferQ = raw * raw * (3 - 2 * raw); state.transferred = Math.max(state.transferred, transferQ); state.progress = Math.max(state.progress, .04 + .16 * transferQ); if (id === 'temp') { state.temp = 25 + 17 * Math.sin(state.progress * Math.PI / 2); state.ph = Math.max(1, 13 - 12 * state.progress) } else if (id === 'rates') state.temp = state.ratesTargetTemp; state.toast = state.pour.t < .9 ? 'Lifting the HCl(aq) flask towards the receiving flask.' : state.pour.t < 1.1 ? 'Tilting the HCl(aq) flask above the receiver.' : state.pour.t < 2.5 ? `Pouring HCl(aq) into the ${receiverName} flask.` : state.pour.t < 2.78 ? 'Uprighting the empty HCl(aq) flask.' : 'Returning the HCl(aq) flask to the bench.'; if (raw > 0 && raw < 1 && state.layout && Math.random() < dt * 25) state.particles.push({ x: state.layout.target.x + (Math.random() - .5) * 55, y: state.layout.target.y + 25 - Math.random() * 18, r: 2 + Math.random() * 3, life: 1, color: 'rgba(234,251,255,.9)', vy: -14 - Math.random() * 20 }); if (state.pour.t > 3.6) { state.pour = null; if (id === 'rates') { state.ratesStageTimer = 0; state.time = 0; state.progress = 0; state.toast = 'Acid mixed. The timer is running — watch the cross fade as sulfur precipitate forms.' } else state.toast = `Transfer complete — HCl(aq) has mixed with the ${receiverName}.` } }
+  if (state.pour) { state.pour.t += dt; if (id !== 'rates') state.time += dt; const receiverName = id === 'temp' ? 'NaOH(aq)' : 'sodium thiosulfate', raw = Math.max(0, Math.min(1, (state.pour.t - 1.1) / 1.25)), transferQ = raw * raw * (3 - 2 * raw); state.transferred = Math.max(state.transferred, transferQ); state.progress = Math.max(state.progress, .04 + .16 * transferQ); if (id === 'temp') { state.temp = 25 + 17 * Math.sin(state.progress * Math.PI / 2); state.ph = Math.max(1, 13 - 12 * state.progress) } else if (id === 'rates') state.temp = state.ratesTargetTemp; state.toast = state.pour.t < .9 ? 'Lifting the HCl(aq) flask towards the receiving flask.' : state.pour.t < 1.1 ? 'Tilting the HCl(aq) flask above the receiver.' : state.pour.t < 2.5 ? `Pouring HCl(aq) into the ${receiverName} flask.` : state.pour.t < 2.78 ? 'Uprighting the empty HCl(aq) flask.' : 'Returning the HCl(aq) flask to the bench.'; if (state.pour.t > 3.6) { state.pour = null; if (id === 'rates') { state.ratesStageTimer = 0; state.time = 0; state.progress = 0; state.toast = 'Acid mixed. The timer is running — watch the cross fade as sulfur precipitate forms.' } else state.toast = `Transfer complete — HCl(aq) has mixed with the ${receiverName}.` } }
   state.particles.forEach(pt => { pt.y += (pt.vy || -9) * dt; pt.x += Math.sin(state.flamePhase + pt.y) * dt * 4; pt.life -= dt * .62 }); state.particles = state.particles.filter(pt => pt.life > 0);
   if (activePour) { if (!skipDraw) draw(); return }
   if (id === 'rates') {
@@ -5324,6 +5382,7 @@ function update(dt, skipDraw = false) {
         const completedComparisons = canonical.filter(([source, absorber]) => state.nuclearResults.some(item => item.source === source && item.absorber === absorber)).length;
         state.progress = completedComparisons / canonical.length; state.complete = completedComparisons === canonical.length;
         state.toast = `${nuclearSources[state.nuclearSource].symbol} with ${nuclearAbsorbers[state.nuclearAbsorber].label}: ${state.nuclearCount} counts in 10 s = ${state.nuclearCount * 6} counts min⁻¹.${state.complete ? ' The three key penetration comparisons are complete.' : ''}`;
+        broadcastCvlSyncState('nuclear_count_complete');
       } else {
         state.toast = `GM tube counting ${nuclearSources[state.nuclearSource].symbol} radiation through ${nuclearAbsorbers[state.nuclearAbsorber].label}… ${Math.max(0, 10 - state.nuclearTimer).toFixed(1)} s remaining.`;
       }
@@ -5539,12 +5598,12 @@ function installPhotosynthesisMessageApi() {
   });
 }
 
-let last = performance.now(), animationFrameId = 0, animationTimerId = 0, inSimulationLoop = false;
+let last = performance.now(), animationFrameId = 0, animationTimerId = 0, inSimulationLoop = false, drawnThisTick = false;
 function simulationFrameMode() {
   if (state.course === 'aaq' || state.assessmentMode) return 'idle';
   if (document.hidden || portraitPromptVisible || window.__manualSimulationTime) return 'idle';
   const id = practicals[state.selected]?.id;
-  const active = state.running || state.burner || state.coolingWater || state.electroWeighing || state.pour || state.drag || state.massTransfer ||
+  const active = lab3d.isLoading || state.running || state.burner || state.coolingWater || state.electroWeighing || state.pour || state.drag || state.massTransfer ||
     (state.reaction && !state.reaction.complete) || state.particles.length || lab3d.isTransitioning || lab3d.bunsenTransitionActive ||
     (id === 'nuclear' && ((state.nuclearSourceTransition ?? 1) < 1 || (state.nuclearAnimProgress ?? 1) < 1)) ||
     (id === 'ivdevices' && (state.ivDeviceTransition ?? 1) < 1) ||
@@ -5582,8 +5641,12 @@ function loop(now) {
   const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
   last = now;
   inSimulationLoop = true;
+  drawnThisTick = false;
   try {
-    if (!window.__manualSimulationTime) update(dt);
+    if (!window.__manualSimulationTime) {
+      update(dt);
+      if (lab3d.isLoading && !drawnThisTick) draw(!lab3d.available || lab3d.info.scene_compiling);
+    }
     requestSimulationFrame();
   } finally {
     inSimulationLoop = false;
@@ -5592,7 +5655,7 @@ function loop(now) {
 window.__labPerformance = {
   frameMode: () => simulationFrameMode(),
   rendererLoaded: () => lab3d.available,
-  rendererLoading: () => !lab3d.available && !!lab3d.loading
+  rendererLoading: () => lab3d.isLoading
 };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -5612,7 +5675,7 @@ window.render_game_to_text = () => {
   const stageNames = ['ready', 'pouring acid', 'collecting hydrogen', 'sealed and ready to test', 'igniting hydrogen', 'test complete'], hydrogenStage = state.hydrogenStage, hydrogenT = state.hydrogenTimer, thumbPose = id === 'hydrogen' ? (hydrogenStage === 0 || hydrogenStage === 2 || hydrogenStage === 3 ? 'sealed' : hydrogenStage === 1 ? (hydrogenT < .48 ? 'withdrawing' : hydrogenT < 1.55 ? 'clear for pouring' : hydrogenT < 2.07 ? 'resealing' : 'sealed') : hydrogenStage === 4 ? (hydrogenT < .3 ? 'withdrawing for splint' : 'clear for splint') : 'clear') : null, thumbSealing = thumbPose === 'sealed', acidT = state.pour?.t || 0, acidTransfer = state.pour ? { phase: acidT < .9 ? 'lifting and approaching' : acidT < 1.1 ? 'tilting' : acidT < 2.5 ? 'pouring' : acidT < 2.78 ? 'uprighting' : 'returning', elapsed_s: +acidT.toFixed(2), fraction: +state.transferred.toFixed(2), from: 'HCl(aq) conical flask', to: id === 'temp' ? 'NaOH(aq) conical flask' : 'sodium thiosulfate conical flask', lip_alignment: 'source lip centred vertically above receiver opening', lip_horizontal_error_world: +(lab3d.pourAlignment?.horizontalError || 0).toFixed(4), lip_clearance_world: +(lab3d.pourAlignment?.verticalClearance || 0).toFixed(3) } : null;
   const saltTimer = state.saltsTimer || 0, saltMoveQ = Math.max(0, Math.min(1, saltTimer / 2.8)), saltFrontQ = Math.max(0, Math.min(1, saltMoveQ / .62)), saltDropQ = Math.max(0, Math.min(1, (saltMoveQ - .62) / .38));
   const saltPhase = state.saltsStage === 4 ? (saltTimer < 1.736 ? 'moving basin forward clear of gauze' : saltTimer < 2.8 ? 'lowering basin onto bench' : 'crystallising on bench') : state.saltsStage === 3 ? 'heating and evaporating' : state.saltsStage === 2 ? 'filtering mixture' : state.saltsStage === 1 ? 'adding copper oxide' : 'acid ready';
-  return JSON.stringify({ coordinates: 'origin top-left, x right, y down', id, subject: p.subject, renderer: { ...lab3d.info, legacy_2d_apparatus: !lab3d.available }, mode: free ? 'free workspace' : 'guided practical', practical: p.title, objective: p.objective, symbol_equation: p.eq, word_equation: p.word, tab: state.tab, focus_mode: state.focusMode, method_dropdown: state.methodDropdown, graph_modal: { open: state.graphModal }, evaluation_modal: { open: state.evaluationModal }, running: state.running, complete: state.complete, practical_evaluation: free ? null : { position: 'below guidance', section_heading: 'PRACTICAL EVALUATION', button_label: 'OPEN EVALUATION', ready: state.complete, appearance: state.complete ? 'filled teal with glow' : 'outlined pale teal' }, dragging: state.drag?.kind || null, pouring: !!state.pour, acid_transfer: acidTransfer, bunsen_lit: free ? freeBurnerLit : state.burner, magnesium_glow: id === 'mass' && state.massStage === 4 && state.running, dose_dialog: state.dose && { reactant: state.dose.reactantId, amount: state.dose.amount, target: state.dose.targetUid }, tripod_gauze_snap_targets: snapTargets, workspace_items: state.workspace.map(it => ({ uid: it.uid, type: it.type, x: Math.round(it.x), y: Math.round(it.y), lit: !!it.lit, snapped_to: it.snappedTo || null, temperature_c: +(it.temperature || 20).toFixed(1), heating: !!it.heating, ...(isPhVessel(it) ? { liquid_ph: Number.isFinite(it.ph) ? +it.ph.toFixed(2) : null } : {}), ...(it.type === 'phmeter' ? { form: 'one continuous red tapered pencil-like probe', attached_to: it.attachedTo || null, auto_positioned: !!it.attachedTo, display_location: 'built into wider top section', display_surface: 'curved cylindrical arc following the upper housing', display_ph: phMeterReading(it) == null ? null : +phMeterReading(it).toFixed(2), raised_for_nib_visibility: true, metallic_sensor_nib_visible: true, nib_state: it.attachedTo ? 'visible and immersed in sample' : 'visible above worktop' } : {}), ...(it.type === 'bunsen' ? { gas_tap: 'white enamel', gas_valve: it.lit ? 'open' : 'closed', hose: 'attached', main_tube: 'hollow with chamfered wider mouth', base_profile: 'circular hyperbolic rise', base_top_sealed_to_main_tube: true, base_barrel_radial_clearance_scene_units: .001, base_intake_clearance_sector_degrees: 35, air_intake_valve: 'raised above the base-to-barrel seal', gas_connector_raised_with_valve: true } : {}), contents: it.contents })), mass_practical: id === 'mass' ? { stage: state.massStage, lid_on: state.massLidOn, lid_click_target: massLidTarget, material: state.massStage >= 5 ? 'flaky white magnesium oxide' : 'coiled magnesium ribbon', transfer: state.massTransfer?.direction || null, before_g: state.massBefore, after_g: state.massAfter } : null, salt_practical: id === 'salts' ? { stage: state.saltsStage, phase: saltPhase, timer_s: +state.saltsTimer.toFixed(2), basin_geometry: 'thick ceramic evaporating dish with rounded rolled lip', basin_transfer: state.saltsStage === 4 ? { front_progress: +saltFrontQ.toFixed(2), lowering_progress: +saltDropQ.toFixed(2), front_clear_of_gauze: saltFrontQ >= 1 } : null } : null, hydrogen_practical: id === 'hydrogen' ? { stage: state.hydrogenStage, phase: stageNames[state.hydrogenStage], timer_s: +state.hydrogenTimer.toFixed(2), test_tube_contents: state.hydrogenStage === 0 ? 'coiled magnesium ribbon' : 'magnesium ribbon + dilute hydrochloric acid', measuring_cylinder_hcl_ml: +(15 * (1 - state.transferred)).toFixed(1), thumb_pose: thumbPose, thumb_sealing: thumbSealing, bubbles_visible: state.hydrogenStage === 1 || state.hydrogenStage === 2, gas_volume_cm3: +state.hydrogenGas.toFixed(1), lit_splint_visible: state.hydrogenStage === 4, flame_travelling: state.hydrogenStage === 4 && state.hydrogenTimer >= .4 && state.hydrogenTimer < .88, squeaky_pop_played: state.hydrogenAudioPlayed } : null, thermometer_visual: id === 'temp' ? { position: 'centred in receiver flask', length_multiplier: 2, graduations: 'short curved white bands on the front section of the glass', temperature_c: +state.temp.toFixed(1), alcohol_fraction: +Math.max(0, Math.min(1, (state.temp - 20) / 28)).toFixed(2) } : null, time_s: +state.time.toFixed(1), temperature_c: +state.temp.toFixed(1), volume_ml: +state.volume.toFixed(1), ph: +state.ph.toFixed(1), progress: +state.progress.toFixed(2), chromatography_dyes: chrom ? { separation: +state.progress.toFixed(2), initial_spot: 'single black ink dot', baseline: 'graphite pencil line', solvent_front_cm: +(chromSolventDistanceCm * state.progress).toFixed(1), solvent_front_mode: state.progress >= .94 ? 'pencil line drawn' : 'water soaking upward', paper_wet_fraction: +state.progress.toFixed(2), selected_pigment: state.chromSelectedDye, pigments: chromMeasurementData() } : null, graph_axes: spec && id !== 'chrom' ? { x: spec.xLabel, y: spec.yLabel } : null, results_columns: id === 'mass' ? ['measurement', 'mass / g'] : id === 'electro' ? ['electrode', 'polarity', 'before_g', 'after_g', 'change_g'] : null, graph_readings: state.points.length, last_graph_reading: state.points.at(-1) && { x: +state.points.at(-1).xValue.toFixed(2), y: +state.points.at(-1).yValue.toFixed(2) }, guidance: state.toast, controls: free ? ['Equipment and Reactant Shelf tabs', 'click or drag equipment', 'pH meter auto-positions into beakers and test tubes', 'drag a flask or beaker onto tripod gauze to snap', 'align a lit Bunsen below the tripod to heat contents', 'dose slider then ADD DOSE', 'click Bunsen gas tap to open/close valve', 'CLEAR BENCH', 'UNDO LAST', 'F fullscreen'] : id === 'mass' ? ['MOVE TO TRIPOD', 'click crucible lid', 'LIGHT BUNSEN', 'COOL & REWEIGH', 'RESULTS', 'METHOD', 'F fullscreen'] : id === 'hydrogen' ? ['POUR DILUTE HCl', 'TEST WITH LIT SPLINT', 'RECORD', 'GRAPH', 'METHOD', 'F fullscreen'] : id === 'electro' ? ['SWITCH ON', 'RESET', 'RECORD MASSES', 'RESULTS', 'METHOD', 'F fullscreen'] : id === 'chrom' ? ['icon practical cards', 'click or drag reactants below method', 'START/RESET', 'MEASURE pigments', 'click a pigment to measure from the graphite baseline', 'RECORD', 'METHOD', 'F fullscreen'] : ['icon practical cards', 'click or drag reactants below method', 'START/RESET', 'APPLY HEAT', 'RECORD', 'METHOD', 'GRAPH', 'F fullscreen'] })
+  return JSON.stringify({ coordinates: 'origin top-left, x right, y down', id, subject: p.subject, renderer: { ...lab3d.info, legacy_2d_apparatus: false, loading: lab3d.isLoading, load_progress: +lab3d.loadProgress.toFixed(2) }, mode: free ? 'free workspace' : 'guided practical', practical: p.title, objective: p.objective, symbol_equation: p.eq, word_equation: p.word, tab: state.tab, focus_mode: state.focusMode, method_dropdown: state.methodDropdown, graph_modal: { open: state.graphModal }, evaluation_modal: { open: state.evaluationModal }, running: state.running, complete: state.complete, practical_evaluation: free ? null : { position: 'below guidance', section_heading: 'PRACTICAL EVALUATION', button_label: 'OPEN EVALUATION', ready: state.complete, appearance: state.complete ? 'filled teal with glow' : 'outlined pale teal' }, dragging: state.drag?.kind || null, pouring: !!state.pour, acid_transfer: acidTransfer, bunsen_lit: free ? freeBurnerLit : state.burner, magnesium_glow: id === 'mass' && state.massStage === 4 && state.running, dose_dialog: state.dose && { reactant: state.dose.reactantId, amount: state.dose.amount, target: state.dose.targetUid }, tripod_gauze_snap_targets: snapTargets, workspace_items: state.workspace.map(it => ({ uid: it.uid, type: it.type, x: Math.round(it.x), y: Math.round(it.y), lit: !!it.lit, snapped_to: it.snappedTo || null, temperature_c: +(it.temperature || 20).toFixed(1), heating: !!it.heating, ...(isPhVessel(it) ? { liquid_ph: Number.isFinite(it.ph) ? +it.ph.toFixed(2) : null } : {}), ...(it.type === 'phmeter' ? { form: 'one continuous red tapered pencil-like probe', attached_to: it.attachedTo || null, auto_positioned: !!it.attachedTo, display_location: 'built into wider top section', display_surface: 'curved cylindrical arc following the upper housing', display_ph: phMeterReading(it) == null ? null : +phMeterReading(it).toFixed(2), raised_for_nib_visibility: true, metallic_sensor_nib_visible: true, nib_state: it.attachedTo ? 'visible and immersed in sample' : 'visible above worktop' } : {}), ...(it.type === 'bunsen' ? { gas_tap: 'white enamel', gas_valve: it.lit ? 'open' : 'closed', hose: 'attached', main_tube: 'hollow with chamfered wider mouth', base_profile: 'circular hyperbolic rise', base_top_sealed_to_main_tube: true, base_barrel_radial_clearance_scene_units: .001, base_intake_clearance_sector_degrees: 35, air_intake_valve: 'raised above the base-to-barrel seal', gas_connector_raised_with_valve: true } : {}), contents: it.contents })), mass_practical: id === 'mass' ? { stage: state.massStage, lid_on: state.massLidOn, lid_click_target: massLidTarget, material: state.massStage >= 5 ? 'flaky white magnesium oxide' : 'coiled magnesium ribbon', transfer: state.massTransfer?.direction || null, before_g: state.massBefore, after_g: state.massAfter } : null, salt_practical: id === 'salts' ? { stage: state.saltsStage, phase: saltPhase, timer_s: +state.saltsTimer.toFixed(2), basin_geometry: 'thick ceramic evaporating dish with rounded rolled lip', basin_transfer: state.saltsStage === 4 ? { front_progress: +saltFrontQ.toFixed(2), lowering_progress: +saltDropQ.toFixed(2), front_clear_of_gauze: saltFrontQ >= 1 } : null } : null, hydrogen_practical: id === 'hydrogen' ? { stage: state.hydrogenStage, phase: stageNames[state.hydrogenStage], timer_s: +state.hydrogenTimer.toFixed(2), test_tube_contents: state.hydrogenStage === 0 ? 'coiled magnesium ribbon' : 'magnesium ribbon + dilute hydrochloric acid', measuring_cylinder_hcl_ml: +(15 * (1 - state.transferred)).toFixed(1), thumb_pose: thumbPose, thumb_sealing: thumbSealing, bubbles_visible: state.hydrogenStage === 1 || state.hydrogenStage === 2, gas_volume_cm3: +state.hydrogenGas.toFixed(1), lit_splint_visible: state.hydrogenStage === 4, flame_travelling: state.hydrogenStage === 4 && state.hydrogenTimer >= .4 && state.hydrogenTimer < .88, squeaky_pop_played: state.hydrogenAudioPlayed } : null, thermometer_visual: id === 'temp' ? { position: 'centred in receiver flask', length_multiplier: 2, graduations: 'short curved white bands on the front section of the glass', temperature_c: +state.temp.toFixed(1), alcohol_fraction: +Math.max(0, Math.min(1, (state.temp - 20) / 28)).toFixed(2) } : null, time_s: +state.time.toFixed(1), temperature_c: +state.temp.toFixed(1), volume_ml: +state.volume.toFixed(1), ph: +state.ph.toFixed(1), progress: +state.progress.toFixed(2), chromatography_dyes: chrom ? { separation: +state.progress.toFixed(2), initial_spot: 'single black ink dot', baseline: 'graphite pencil line', solvent_front_cm: +(chromSolventDistanceCm * state.progress).toFixed(1), solvent_front_mode: state.progress >= .94 ? 'pencil line drawn' : 'water soaking upward', paper_wet_fraction: +state.progress.toFixed(2), selected_pigment: state.chromSelectedDye, pigments: chromMeasurementData() } : null, graph_axes: spec && id !== 'chrom' ? { x: spec.xLabel, y: spec.yLabel } : null, results_columns: id === 'mass' ? ['measurement', 'mass / g'] : id === 'electro' ? ['electrode', 'polarity', 'before_g', 'after_g', 'change_g'] : null, graph_readings: state.points.length, last_graph_reading: state.points.at(-1) && { x: +state.points.at(-1).xValue.toFixed(2), y: +state.points.at(-1).yValue.toFixed(2) }, guidance: state.toast, controls: free ? ['Equipment and Reactant Shelf tabs', 'click or drag equipment', 'pH meter auto-positions into beakers and test tubes', 'drag a flask or beaker onto tripod gauze to snap', 'align a lit Bunsen below the tripod to heat contents', 'dose slider then ADD DOSE', 'click Bunsen gas tap to open/close valve', 'CLEAR BENCH', 'UNDO LAST', 'F fullscreen'] : id === 'mass' ? ['MOVE TO TRIPOD', 'click crucible lid', 'LIGHT BUNSEN', 'COOL & REWEIGH', 'RESULTS', 'METHOD', 'F fullscreen'] : id === 'hydrogen' ? ['POUR DILUTE HCl', 'TEST WITH LIT SPLINT', 'RECORD', 'GRAPH', 'METHOD', 'F fullscreen'] : id === 'electro' ? ['SWITCH ON', 'RESET', 'RECORD MASSES', 'RESULTS', 'METHOD', 'F fullscreen'] : id === 'chrom' ? ['icon practical cards', 'click or drag reactants below method', 'START/RESET', 'MEASURE pigments', 'click a pigment to measure from the graphite baseline', 'RECORD', 'METHOD', 'F fullscreen'] : ['icon practical cards', 'click or drag reactants below method', 'START/RESET', 'APPLY HEAT', 'RECORD', 'METHOD', 'GRAPH', 'F fullscreen'] })
 };
 const baseRenderGameToText = window.render_game_to_text;
 window.render_game_to_text = () => { const payload = JSON.parse(baseRenderGameToText()); if (practicals[state.selected].id === 'water') { const receiving = state.burner && state.coolingWater && !state.complete && state.progress > .22, dripCycle = (state.time * 1.12 + .08) % 1; payload.bunsen_lit = false; payload.electric_heater_on = state.burner; payload.cooling_water_on = state.coolingWater; payload.water_purification = { apparatus: 'round-bottom flask in electric heating mantle with a glass fractionating column, Liebig condenser and receiving beaker', heater_on: state.burner, cooling_water_on: state.coolingWater, cooling_direction: 'lower condenser inlet to upper outlet (counter-current)', cooling_inlet_route: 'around the right side and above the receiving beaker', cooling_inlet_clear_of_receiver: true, cooling_flow_visual: 'smooth travelling translucency changes', coolant_transition_smooth: true, flow_particle_markers: false, receiver_fill_continuous: true, condensate_drop_visible: receiving && dripCycle < .81, splash_visible: receiving && dripCycle >= .78, splash_droplets: 6, water_sample_label_offset_px: 28, distillation_thermometer_marks: 9, distillation_thermometer_mark_shape: 'partial curved bands around the glass tube', distillation_thermometer_temperature_c: +state.temp.toFixed(1), distillation_thermometer_alcohol_fraction: +Math.max(0, Math.min(1, (state.temp - 25) / 72)).toFixed(2), boiling: state.running && state.progress > .16, vapour_visible: state.running && state.progress > .2, condensate_visible: (state.running || state.complete) && state.progress > .25, distillate_collected_ml: +state.volume.toFixed(1) }; payload.controls = ['WATER ON/OFF', 'HEATER ON/OFF', 'RECORD', 'METHOD', 'GRAPH', 'F fullscreen'] } return JSON.stringify(payload) };
@@ -6849,7 +6912,7 @@ window.render_game_to_text = () => {
 };
 installPhotosynthesisMessageApi();
 applyPhotosynthesisFocusFromUrl();
-resize(); requestSimulationFrame();
+resize({ skipDraw: true });
 function drawChromatogramSoakPanel(x, y, w, h) {
   const q = Math.max(0, Math.min(1, state.progress)), splitQ = Math.max(0, Math.min(1, (q - .03) / .2)), selected = state.chromSelectedDye, measurements = chromMeasurementData(), frontFinished = q >= .94;
   text('CHROMATOGRAM', x, y, 10, C.muted, 800); wrappedText('Click a coloured pigment to measure from the graphite baseline.', x, y + 18, w, 9.1, C.ink, 600, 12, 2);
@@ -7085,4 +7148,177 @@ if (requestedAssessmentIndex >= 0) {
   state.assessmentMode = true;
   state.assessmentSession = assessment.createAssessmentSession(practicals[requestedAssessmentIndex]);
 }
+
+// Two-way interactive sync bridge for multi-screen presentation hosts (e.g. Vibe Deck Agent)
+const cvlSyncInstanceId = `cvl_${Math.random().toString(36).slice(2, 10)}`;
+let cvlSyncSeq = 0;
+let cvlApplyingRemoteSync = false;
+const cvlSeenSyncEventIds = new Set();
+
+function cvlCanonicalSyncUrl() {
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.delete('presentation');
+    return u.href;
+  } catch (_) {
+    return window.location.href;
+  }
+}
+
+function captureCvlSyncState(extra = {}) {
+  const currentPractical = practicals[state.selected];
+  return {
+    practicalId: currentPractical?.id || null,
+    subject: state.subject,
+    focusMode: Boolean(state.focusMode),
+    tab: state.tab,
+    graphModal: Boolean(state.graphModal),
+    evaluationModal: Boolean(state.evaluationModal),
+    methodDropdown: Boolean(state.methodDropdown),
+    methodStepSelection: state.methodStepSelection ?? null,
+    reactantSafety: state.reactantSafety ? { ...state.reactantSafety } : null,
+    hookeFocusModal: Boolean(state.hookeFocusModal),
+    quadratCameraView: state.quadratCameraView,
+    quadratShowGrid: Boolean(state.quadratShowGrid),
+    running: Boolean(state.running),
+    complete: Boolean(state.complete),
+    progress: Number(state.progress) || 0,
+    toast: state.toast || '',
+    nuclearStage: Number(state.nuclearStage) || 0,
+    nuclearSource: Number(state.nuclearSource) || 0,
+    nuclearPreviousSource: Number(state.nuclearPreviousSource) || 0,
+    nuclearSourceTransition: Number.isFinite(state.nuclearSourceTransition) ? state.nuclearSourceTransition : 1,
+    nuclearAbsorber: Number(state.nuclearAbsorber) || 0,
+    nuclearAnimAbsorber: Number(state.nuclearAnimAbsorber) || 0,
+    nuclearAnimProgress: Number.isFinite(state.nuclearAnimProgress) ? state.nuclearAnimProgress : 1,
+    nuclearTimer: Number(state.nuclearTimer) || 0,
+    nuclearCount: Number(state.nuclearCount) || 0,
+    nuclearPulseClock: Number(state.nuclearPulseClock) || 0,
+    nuclearResults: Array.isArray(state.nuclearResults) ? state.nuclearResults.map(item => ({ ...item })) : [],
+    ...extra
+  };
+}
+
+function broadcastCvlSyncState(action = 'update', extra = {}) {
+  if (cvlApplyingRemoteSync) return;
+  if (!window.parent || window.parent === window) return;
+  const syncEventId = `${cvlSyncInstanceId}_${++cvlSyncSeq}_${Date.now()}`;
+  try {
+    window.parent.postMessage({
+      type: 'INTERACTIVE_STATE_UPDATE',
+      interactiveId: 'codex-virtual-lab',
+      interactiveUrl: cvlCanonicalSyncUrl(),
+      action,
+      state: captureCvlSyncState(extra),
+      senderInstanceId: cvlSyncInstanceId,
+      syncEventId,
+      timestamp: Date.now()
+    }, '*');
+  } catch (_) {}
+}
+
+function applyCvlRemoteSyncState(incoming, meta = {}) {
+  if (!incoming || typeof incoming !== 'object') return;
+  if (meta.senderInstanceId && meta.senderInstanceId === cvlSyncInstanceId) return;
+  if (meta.syncEventId) {
+    if (cvlSeenSyncEventIds.has(meta.syncEventId)) return;
+    cvlSeenSyncEventIds.add(meta.syncEventId);
+    if (cvlSeenSyncEventIds.size > 200) {
+      const oldest = cvlSeenSyncEventIds.values().next().value;
+      if (oldest) cvlSeenSyncEventIds.delete(oldest);
+    }
+  }
+
+  cvlApplyingRemoteSync = true;
+  try {
+    if (typeof incoming.practicalId === 'string') {
+      const targetIndex = practicals.findIndex(p => p.id === incoming.practicalId);
+      if (targetIndex >= 0 && targetIndex !== state.selected) {
+        state.selected = targetIndex;
+        state.subject = incoming.subject || practicals[targetIndex].subject || state.subject;
+        if (incoming.practicalId === 'nuclear') resetNuclearPractical();
+      }
+    } else if (typeof incoming.subject === 'string') {
+      state.subject = incoming.subject;
+    }
+
+    const activeId = practicals[state.selected]?.id;
+    const remoteAction = incoming.remoteAction;
+
+    // For non-nuclear practicals, replay direct button/method clicks when arriving live (not state_reply)
+    if (activeId !== 'nuclear' && remoteAction && meta.action !== 'state_reply') {
+      if (remoteAction.kind === 'button' && typeof remoteAction.data === 'string') {
+        state.methodStepSelection = null;
+        activate(remoteAction.data);
+      } else if (remoteAction.kind === 'method-step' && Number.isInteger(remoteAction.data?.index)) {
+        seekMethodStep(remoteAction.data.index);
+      }
+    }
+
+    // Apply shared UI flags cleanly
+    if (typeof incoming.focusMode === 'boolean') state.focusMode = incoming.focusMode;
+    if (typeof incoming.tab === 'string') state.tab = incoming.tab;
+    if (typeof incoming.graphModal === 'boolean') state.graphModal = incoming.graphModal;
+    if (typeof incoming.evaluationModal === 'boolean') state.evaluationModal = incoming.evaluationModal;
+    if (typeof incoming.methodDropdown === 'boolean') state.methodDropdown = incoming.methodDropdown;
+    if (incoming.methodStepSelection === null || Number.isInteger(incoming.methodStepSelection)) {
+      state.methodStepSelection = incoming.methodStepSelection;
+    }
+    if (incoming.reactantSafety === null || (typeof incoming.reactantSafety === 'object')) {
+      state.reactantSafety = incoming.reactantSafety ? { ...incoming.reactantSafety } : null;
+    }
+    if (typeof incoming.hookeFocusModal === 'boolean') state.hookeFocusModal = incoming.hookeFocusModal;
+    if (typeof incoming.quadratCameraView === 'string') state.quadratCameraView = incoming.quadratCameraView;
+    if (typeof incoming.quadratShowGrid === 'boolean') state.quadratShowGrid = incoming.quadratShowGrid;
+
+    // Exact deterministic sync for Nuclear Radiation (Radioactivity) practical
+    if (activeId === 'nuclear') {
+      if (Number.isInteger(incoming.nuclearStage)) state.nuclearStage = incoming.nuclearStage;
+      if (Number.isInteger(incoming.nuclearSource)) state.nuclearSource = Math.max(0, Math.min(nuclearSources.length - 1, incoming.nuclearSource));
+      if (Number.isInteger(incoming.nuclearPreviousSource)) state.nuclearPreviousSource = Math.max(0, Math.min(nuclearSources.length - 1, incoming.nuclearPreviousSource));
+      if (Number.isFinite(incoming.nuclearSourceTransition)) state.nuclearSourceTransition = Math.max(0, Math.min(1, incoming.nuclearSourceTransition));
+      if (Number.isInteger(incoming.nuclearAbsorber)) state.nuclearAbsorber = Math.max(0, Math.min(nuclearAbsorbers.length - 1, incoming.nuclearAbsorber));
+      if (Number.isInteger(incoming.nuclearAnimAbsorber)) state.nuclearAnimAbsorber = Math.max(0, Math.min(nuclearAbsorbers.length - 1, incoming.nuclearAnimAbsorber));
+      if (Number.isFinite(incoming.nuclearAnimProgress)) state.nuclearAnimProgress = Math.max(0, Math.min(1, incoming.nuclearAnimProgress));
+      if (Number.isFinite(incoming.nuclearTimer)) state.nuclearTimer = Math.max(0, Math.min(10, incoming.nuclearTimer));
+      if (Number.isFinite(incoming.nuclearCount)) state.nuclearCount = Math.max(0, Math.round(incoming.nuclearCount));
+      if (Number.isFinite(incoming.nuclearPulseClock)) state.nuclearPulseClock = incoming.nuclearPulseClock;
+      if (Array.isArray(incoming.nuclearResults)) state.nuclearResults = incoming.nuclearResults.map(item => ({ ...item }));
+      if (typeof incoming.running === 'boolean') state.running = incoming.running;
+      if (typeof incoming.complete === 'boolean') state.complete = incoming.complete;
+      if (Number.isFinite(incoming.progress)) state.progress = incoming.progress;
+      if (typeof incoming.toast === 'string') state.toast = incoming.toast;
+    }
+
+    draw();
+    requestSimulationFrame();
+  } finally {
+    cvlApplyingRemoteSync = false;
+  }
+}
+
+window.addEventListener('message', event => {
+  const data = event?.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'APPLY_INTERACTIVE_STATE' && data.state) {
+    applyCvlRemoteSyncState(data.state, {
+      action: data.action,
+      senderInstanceId: data.senderInstanceId,
+      syncEventId: data.syncEventId
+    });
+  } else if (data.type === 'REQUEST_INTERACTIVE_STATE') {
+    broadcastCvlSyncState('state_reply');
+  }
+});
+
+if (window.parent && window.parent !== window) {
+  try {
+    window.parent.postMessage({
+      type: 'REQUEST_INTERACTIVE_STATE',
+      interactiveId: 'codex-virtual-lab',
+      interactiveUrl: cvlCanonicalSyncUrl()
+    }, '*');
+  } catch (_) {}
+}
+
 draw();

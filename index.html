@@ -5,18 +5,28 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Practical Lab — OCR GCSE Combined Science</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="style.css?v=20260908-4" />
+  <link rel="stylesheet" href="style.css?v=20261210-2" />
   <link rel="stylesheet" href="motor-effect.css?v=20261022-1" />
   <link rel="stylesheet" href="aaq-amt130.css?v=20261027-1" />
   <link rel="stylesheet" href="aaq-vector.css?v=20261031-1" />
   <link rel="stylesheet" href="aaq.css?v=20260928-2" />
   <link rel="stylesheet" href="assessment-ui.css?v=20260916-1" />
   <link rel="stylesheet" href="assessment-bench.css?v=20260916-1" />
+  <link rel="modulepreload" href="lab3d.js?v=20261210-2" />
+  <link rel="modulepreload" href="vendor/three.module.js?v=20260823-1" />
 </head>
 <body>
   <main>
     <canvas id="lab" aria-label="Interactive virtual science laboratory controls"></canvas>
     <canvas id="webgl" aria-label="WebGL laboratory workbench"></canvas>
+    <section id="boot-loader" class="boot-loader" role="status" aria-live="polite" aria-label="Loading Practical Lab">
+      <div class="boot-loader-card">
+        <div class="boot-loader-brand"><span class="boot-loader-dot" aria-hidden="true"></span><span>PRACTICAL LAB</span></div>
+        <p class="boot-loader-title">Loading 3D laboratory…</p>
+        <div class="boot-loader-track" aria-hidden="true"><div class="boot-loader-bar"></div></div>
+        <p class="boot-loader-sub">Preparing interactive apparatus</p>
+      </div>
+    </section>
     <section id="orientation-prompt" class="orientation-prompt" role="status" aria-live="polite">
       <div class="orientation-card">
         <div class="orientation-brand"><span>PRACTICAL</span><strong>LAB</strong></div>
@@ -30,6 +40,6 @@
       </div>
     </section>
   </main>
-<script type="module" src="app.js?v=20261209-3"></script>
+<script type="module" src="app.js?v=20261210-2"></script>
 </body>
 </html>
