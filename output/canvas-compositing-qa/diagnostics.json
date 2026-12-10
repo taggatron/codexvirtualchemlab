@@ -10,10 +10,12 @@
         "performance_profile": "high",
         "objects": 1,
         "context_lost": false,
-        "scene_compiling": false,
-        "scene_warmup_frames": 0,
-        "canvas_visible": true,
-        "legacy_2d_apparatus": false
+        "scene_compiling": true,
+        "scene_warmup_frames": 3,
+        "canvas_visible": false,
+        "legacy_2d_apparatus": false,
+        "loading": true,
+        "load_progress": 0.79
       },
       "mode": "guided practical",
       "practical": "Flame tests",
@@ -225,10 +227,10 @@
         "burner_load_transition": {
           "appearance_animation_scope": "all lit Bunsen instances in every practical",
           "active": true,
-          "elapsed_s": 0.08,
-          "progress": 0.02,
+          "elapsed_s": 0.05,
+          "progress": 0.01,
           "phase": "wavy red-orange safety flame",
-          "collar_rotation_degrees": 41.1,
+          "collar_rotation_degrees": 41.2,
           "collar_open_fraction": 0,
           "flame_heat_mix": 0,
           "safety_flame_visible": true,
@@ -252,7 +254,38 @@
         "three_column_layout_preserved": true,
         "mobile_landscape_layout": false,
         "pointer_coordinates_scaled": false,
-        "minimum_touch_target_css_px": null
+        "minimum_touch_target_css_px": null,
+        "header": {
+          "compact": false,
+          "tabs": {
+            "x": 145,
+            "y": 12,
+            "w": 350,
+            "h": 40,
+            "itemWidth": 114
+          },
+          "focus": {
+            "x": 1322,
+            "y": 16,
+            "w": 104,
+            "h": 32
+          },
+          "assessment": {
+            "x": 1166,
+            "y": 16,
+            "w": 146,
+            "h": 32
+          },
+          "picker": {
+            "x": 907,
+            "y": 16,
+            "w": 249,
+            "h": 32
+          },
+          "fontScale": 1
+        },
+        "minimum_logical_width_px": 1320,
+        "workspace_logical_width_px": 840
       },
       "bunsen_geometry": {
         "main_tube": "hollow with chamfered wider mouth and real intake opening",
@@ -401,10 +434,10 @@
       "bunsen_load_transition": {
         "appearance_animation_scope": "all lit Bunsen instances in every practical",
         "active": true,
-        "elapsed_s": 0.08,
-        "progress": 0.02,
+        "elapsed_s": 0.05,
+        "progress": 0.01,
         "phase": "wavy red-orange safety flame",
-        "collar_rotation_degrees": 41.1,
+        "collar_rotation_degrees": 41.2,
         "collar_open_fraction": 0,
         "flame_heat_mix": 0,
         "safety_flame_visible": true,
@@ -471,12 +504,75 @@
             "fits": true
           }
         ]
-      }
+      },
+      "method_navigation": {
+        "interactive": true,
+        "input": "pointer, touch or press on any visible method card",
+        "active_step_index": 0,
+        "active_step_number": 1,
+        "active_step_text": "Choose a metallic salt",
+        "total_steps": 4,
+        "selected_by_user": false,
+        "available_in_sidebar_and_focus_dropdown": true,
+        "visible_hit_targets": [
+          {
+            "index": 0,
+            "source": "sidebar",
+            "x": 1128,
+            "y": 148,
+            "width": 294,
+            "height": 51.6
+          },
+          {
+            "index": 1,
+            "source": "sidebar",
+            "x": 1128,
+            "y": 204.6,
+            "width": 294,
+            "height": 51.6
+          },
+          {
+            "index": 2,
+            "source": "sidebar",
+            "x": 1128,
+            "y": 261.2,
+            "width": 294,
+            "height": 51.6
+          },
+          {
+            "index": 3,
+            "source": "sidebar",
+            "x": 1128,
+            "y": 317.8,
+            "width": 294,
+            "height": 52.4
+          }
+        ]
+      },
+      "assessment_mode": {
+        "active": false,
+        "practical_id": "flame",
+        "phase": null,
+        "total_score": 0,
+        "max_score": 0,
+        "grade": null,
+        "apparatus_checked": false,
+        "method_order_checked": false,
+        "method_questions_checked": false,
+        "limitations_checked": false,
+        "lowest_accuracy_identified": false,
+        "upgraded_apparatus": null,
+        "dragged_apparatus_id": null,
+        "dragged_apparatus_moved": false,
+        "slot_assignments": {},
+        "assembly": null
+      },
+      "course": "OCR GCSE Combined Science"
     },
     "lab_css": "",
     "webgl_css": {
       "opacity": "1",
-      "visibility": "visible",
+      "visibility": "hidden",
       "z_index": "1"
     },
     "lab_alpha_samples": [
@@ -484,30 +580,30 @@
         "x": 600,
         "y": 300,
         "rgba": [
-          0,
-          0,
-          0,
-          0
+          239,
+          244,
+          245,
+          255
         ]
       },
       {
         "x": 900,
         "y": 350,
         "rgba": [
-          0,
-          0,
-          0,
-          0
+          238,
+          243,
+          244,
+          255
         ]
       },
       {
         "x": 880,
         "y": 690,
         "rgba": [
-          0,
-          0,
-          0,
-          0
+          231,
+          239,
+          241,
+          255
         ]
       }
     ]
