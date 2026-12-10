@@ -25,7 +25,7 @@ class DeferredLabRenderer {
     if (this.loading) return this.loading;
     this.failed = false;
     this.loadStartTime = performance.now();
-    this.loading = import(`./lab3d.js?v=20261210-2`).then(({ LabRenderer3D }) => {
+    this.loading = import(`./lab3d.js?v=20261210-3`).then(({ LabRenderer3D }) => {
       const renderer = new LabRenderer3D(this.canvas);
       renderer.signature = this.pendingSignature;
       this.impl = renderer;
@@ -94,7 +94,11 @@ function dismissBootLoader() {
   bootLoaderDismissed = true;
   document.getElementById('boot-loader')?.remove();
 }
-webglCanvas.addEventListener('lab3dneedsredraw', () => requestAnimationFrame(() => draw()));
+let redrawRaf = 0;
+webglCanvas.addEventListener('lab3dneedsredraw', () => {
+  if (redrawRaf) return;
+  redrawRaf = requestAnimationFrame(() => { redrawRaf = 0; draw(); });
+});
 canvas.addEventListener('pointerdown', () => lab3d.ensureLoaded(), { capture: true, once: true, passive: true });
 const C = { navy: '#102a3a', ink: '#17313e', muted: '#657881', teal: '#087f75', cyan: '#4fc3b5', paper: '#f7f8f6', line: '#d8e0e2', orange: '#e48b35', red: '#b94b44', blue: '#3c78a8' };
 const practicals = [
@@ -3430,7 +3434,11 @@ function draw(skipWebGL = false) {
   visibleCtx.globalCompositeOperation = 'copy';
   visibleCtx.drawImage(buffer, 0, 0);
   visibleCtx.restore();
-  if (!portraitPromptVisible && !state.assessmentMode && !state.dose && !state.evaluationModal && !state.graphModal && !state.reactantSafety && !skipWebGL && !state.drag) lab3d.render(performance.now(), state, practicals[state.selected])
+  const wasSceneVisible = lab3d.sceneVisible;
+  if (!portraitPromptVisible && !state.assessmentMode && !state.dose && !state.evaluationModal && !state.graphModal && !state.reactantSafety && !skipWebGL && !state.drag) {
+    lab3d.render(performance.now(), state, practicals[state.selected]);
+    if (!wasSceneVisible && lab3d.sceneVisible) { draw(true); return; }
+  }
   requestSimulationFrame();
 }
 function addWorkspaceItem(type, x = null, y = null) { const slot = state.workspace.length, benchY = H - 128, item = { uid: state.nextItem++, type, x: x ?? (345 + (slot % 5) * 105), y: y ?? (benchY - 64 - Math.floor(slot / 5) * 105), lit: false, mass: 0, contents: [], snappedTo: null, attachedTo: null, temperature: 20, heating: false, ph: null }; state.workspace.push(item); if (type === 'phmeter') { const target = nearestPhVessel(item)?.target; if (target) { dockPhMeter(item, target); state.toast = `pH meter auto-positioned in the ${target.type === 'tube' ? 'test tube' : 'beaker'} — its display will follow this liquid.` } else state.toast = 'pH meter added — add a beaker or test tube and it will position itself automatically.' } else if (isPhVessel(item)) { const waiting = state.workspace.find(candidate => candidate.type === 'phmeter' && !candidate.attachedTo); autoPositionPhMeters(item); state.toast = waiting ? `pH meter auto-positioned in the new ${type === 'tube' ? 'test tube' : 'beaker'}.` : `${equipment.find(e => e.id === type)?.name || type} added — drag it to reposition.` } else state.toast = `${equipment.find(e => e.id === type)?.name || type} added — drag it to reposition.`; refreshWorkspacePh() }
@@ -5603,14 +5611,14 @@ function simulationFrameMode() {
   if (state.course === 'aaq' || state.assessmentMode) return 'idle';
   if (document.hidden || portraitPromptVisible || window.__manualSimulationTime) return 'idle';
   const id = practicals[state.selected]?.id;
-  const active = lab3d.isLoading || state.running || state.burner || state.coolingWater || state.electroWeighing || state.pour || state.drag || state.massTransfer ||
+  const active = state.running || state.burner || state.coolingWater || state.electroWeighing || state.pour || state.drag || state.massTransfer ||
     (state.reaction && !state.reaction.complete) || state.particles.length || lab3d.isTransitioning || lab3d.bunsenTransitionActive ||
     (id === 'nuclear' && ((state.nuclearSourceTransition ?? 1) < 1 || (state.nuclearAnimProgress ?? 1) < 1)) ||
     (id === 'ivdevices' && (state.ivDeviceTransition ?? 1) < 1) ||
     (id === 'hooke' && state.hookeFocusModal && (state.hookeFocusProgress || 0) < 1) ||
     state.workspace.some(item => item.type === 'bunsen' && item.lit) || state.workspace.some(item => item.type === 'beaker' && (item.temperature || 20) > 20.05);
   if (active) return 'active';
-  const ambient = ['quadrats', 'capture', 'shoretransect'].includes(id) ||
+  const ambient = lab3d.isLoading || ['quadrats', 'capture', 'shoretransect'].includes(id) ||
     id === 'ripple' && (state.rippleStage || 0) >= 3 ||
     id === 'pondweed' && state.pondweedLampOn ||
     id === 'thermal' && (state.thermalStage || 0) >= 1 ||

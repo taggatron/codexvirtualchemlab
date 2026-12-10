@@ -4314,8 +4314,13 @@ export class LabRenderer3D {
     if (signature !== this.signature) { this.signature = signature; this.rebuild(state, p); this.sceneNeedsCompile = true; this.sceneWarmupFrames = 3 }
   }
   render(time, state, p) {
-    if (!this.available || this.contextLost || this.sceneCompiling) return;
+    if (!this.available || this.contextLost) return;
     const practicalChanged = this.lastPracticalId !== p.id, previousLitBunsens = this.flames.filter(f => f.loadTransition).length;
+    if (this.sceneCompiling) {
+      if (!practicalChanged) return;
+      this.sceneCompileGeneration++;
+      this.sceneCompiling = false;
+    }
     if (practicalChanged) { this.lastPracticalId = p.id }
     const frameDt = this.lastRenderTime ? Math.min(.05, Math.max(0, (time - this.lastRenderTime) / 1000)) : 1 / 60; this.lastRenderTime = time; this.coolantTransitionTarget = state.coolingWater ? 1 : 0; this.coolantVisualLevel = THREE.MathUtils.lerp(this.coolantVisualLevel, this.coolantTransitionTarget, 1 - Math.exp(-frameDt * 4.4)); if (Math.abs(this.coolantVisualLevel - this.coolantTransitionTarget) < .002) this.coolantVisualLevel = this.coolantTransitionTarget; this.sync(state, p);
     const litBunsens = this.flames.filter(f => f.loadTransition).length;
@@ -4327,7 +4332,7 @@ export class LabRenderer3D {
         this.sceneNeedsCompile = false;
         const compileGeneration = ++this.sceneCompileGeneration; this.sceneCompiling = true;
         const compile = this.renderer.compileAsync(this.scene, this.camera);
-        const budget = new Promise(resolve => setTimeout(resolve, 180));
+        const budget = new Promise(resolve => setTimeout(resolve, 120));
         Promise.race([compile, budget]).then(() => {
           if (compileGeneration !== this.sceneCompileGeneration || this.contextLost) return;
           this.sceneCompiling = false; this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw'))
