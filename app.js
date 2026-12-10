@@ -54,7 +54,7 @@ class DeferredLabRenderer {
     this.ensureLoaded();
   }
   beginPracticalSwitch() {
-    if (!this.impl?.available || this.impl.contextLost) return;
+    if (!this.sceneVisible) return;
     if (this.switchRaf) { cancelAnimationFrame(this.switchRaf); this.switchRaf = 0; }
     if (this.switchTimer) { clearTimeout(this.switchTimer); this.switchTimer = 0; }
     this.switching = true;
@@ -71,7 +71,7 @@ class DeferredLabRenderer {
   commitPracticalSwitch() {
     if (!this.switching) return;
     this.switching = false;
-    this.canvas.dispatchEvent(new CustomEvent('lab3dneedsredraw'));
+    draw();
   }
   flushPendingSwitch() {
     if (this.switchRaf) { cancelAnimationFrame(this.switchRaf); this.switchRaf = 0; }
