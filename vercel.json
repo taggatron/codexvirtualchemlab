@@ -33,6 +33,10 @@
   ],
   "routes": [
     {
+      "src": "^/vtct-skills-lab(?:/.*)?$",
+      "status": 404
+    },
+    {
       "handle": "filesystem"
     },
     {
